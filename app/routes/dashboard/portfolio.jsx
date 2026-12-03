@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { Calendar } from "../../components/Calendar.jsx";
 import { ChartCanvas } from "../../components/ChartCanvas.jsx";
 import { Gantt } from "../../components/Gantt.jsx";
@@ -72,6 +72,9 @@ function PortfolioPage() {
         <Pending busy={loading}>
           {shown && <ProgramAbout program={shown} />}
           <Progress kpi={d.kpi} portfolio={d.portfolio} sugt={d.sugt} program={shown} last={last} period={d.period} periods={d.periods} programs={scope} />
+          <p className="note prog-links"><Icon name="info" size={16} />
+            <span>Rincian per program (progres, linimasa, agenda, kegiatan telat) ada di Dashboard Program:{" "}
+              {(shown ? [shown] : scope).map((p) => <Link key={p.api} to={p.api === "sugt" ? "/dashboard/sugt" : `/dashboard/program/${p.key}`}>{p.label}</Link>)}</span></p>
           {/* SUGT: performa & kinerja tampil di antara kartu luring/daring dan kartu umpan balik */}
           {shown?.api === "sugt" ? <SugtSummary>{performa}</SugtSummary> : performa}
 

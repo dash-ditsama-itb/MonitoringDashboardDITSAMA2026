@@ -103,7 +103,7 @@ const FIELD_LABELS = {
   newPassword: "Password baru", program: "Program", date: "Tanggal", pksValue: "Nilai PKS",
   submissionValue: "Nilai pengajuan", achievementValue: "Nilai capaian", feedback: "Umpan balik",
   participants: "Peserta", humanResources: "SDM", memberIds: "Nama SDM", targetMemberId: "Nama tujuan", issues: "Isu", sk: "File SK", pic: "PIC", location: "Lokasi", period: "Periode",
-  section: "Bagian", title: "Judul laporan", url: "Link Power BI", photo: "Foto",
+  section: "Bagian", title: "Judul laporan", url: "Link Power BI", photo: "Foto", affiliation: "Unit",
 };
 
 function readableMessage(body, status, retryAfter) {

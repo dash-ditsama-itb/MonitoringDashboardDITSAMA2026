@@ -127,16 +127,25 @@ const HIGHLIGHTS = [
   }))),
   ...CAMPAIGN_VIDEOS,
 ];
+// Urutan: rekap semua program dulu (angka utama tiap program), lalu kartu per program, baru video sorotan.
 function Beranda({ year, picker }) {
   const highlights = HIGHLIGHTS;
+  const ttb = useTtb(year);
+  const map = useMapping(year);
+  const banner = map.campuses.reduce((n, c) => ({ done: n.done + c.done, planned: n.planned + c.planned }), { done: 0, planned: 0 });
+  const docs = DOCUMENTATION.filter((d) => d.date.startsWith(year));
   return (
     <>
       <PageHead title={<>Pembinaan Karakter TPB <span className="title-prog">{year}</span></>}
         sub="Program pembinaan karakter mahasiswa Tahap Persiapan Bersama (TPB) ITB">{picker}</PageHead>
-      <Slideshow items={highlights} label="Sorotan kegiatan" />
-      <div className="kr-row">
-        <span className="kr-muted">Video berputar otomatis dan berlanjut ke video berikutnya · klik gambar untuk memilih.</span>
-        <Link className="btn btn-primary" to={`${KARAKTER_BASE}/dokumentasi`}><Icon name="folder" size={16} />Lihat semua Dokumentasi Kegiatan</Link>
+      <div className="kpi-row" aria-label={`Rekap semua program ${year}`}>
+        <Kpi icon="users" label="TTB · realisasi pertemuan" value={ttb ? pct(ttb.realization) : "–"}
+          hint={ttb ? `dari target s.d. pekan ini · ${fmtNum(ttb.students)} mahasiswa, ${fmtNum(ttb.groups)} kelompok, ${fmtNum(ttb.mentors)} pementor` : `belum ada data TTB ${year}`} />
+        <Kpi icon="pin" label="Kampanye Etika · banner terpasang" value={banner.planned ? `${fmtNum(banner.done)} / ${fmtNum(banner.planned)}` : "–"}
+          hint={banner.planned ? `${pct((banner.done / banner.planned) * 100)} dari banner yang direncanakan di ${map.campuses.length} kampus` : `belum ada data Mapping Banner ${year}`} />
+        <Kpi icon="message" label="Diskusi Interaktif · sesi" value={fmtNum(DISCUSSIONS.length)} hint={DISCUSSIONS.length ? "sesi diskusi tercatat" : "belum ada sesi tercatat"} />
+        <Kpi icon="folder" label="Kegiatan terdokumentasi" value={fmtNum(docs.length)}
+          hint={`${fmtNum(docs.reduce((n, d) => n + d.photos.length, 0))} foto · ${fmtNum(docs.reduce((n, d) => n + d.videos.length, 0))} video`} />
       </div>
       <section className="card">
         <h2 className="card-title">Tentang program</h2>
@@ -152,6 +161,11 @@ function Beranda({ year, picker }) {
             <Link to={`${KARAKTER_BASE}/${p.key}`} className="kr-go">Buka program<Icon name="right" size={15} /></Link>
           </div>
         ))}
+      </div>
+      <Slideshow items={highlights} label="Sorotan kegiatan" />
+      <div className="kr-row">
+        <span className="kr-muted">Video berputar otomatis dan berlanjut ke video berikutnya · klik gambar untuk memilih.</span>
+        <Link className="btn btn-primary" to={`${KARAKTER_BASE}/dokumentasi`}><Icon name="folder" size={16} />Lihat semua Dokumentasi Kegiatan</Link>
       </div>
     </>
   );
@@ -368,6 +382,7 @@ function Ttb({ year, picker }) {
           <span><i className="tgt" />target s.d. pekan ini: pertemuan ke-{toDate}</span></div>
       </section>
       {year === TTB_LIVE_YEAR && <TtbFeedback />}
+      <ProgramDocs program="ttb" year={year} />
     </>
   );
 }
@@ -686,6 +701,7 @@ function Kampanye({ year, picker }) {
           <Link className="btn" to={`${KARAKTER_BASE}/mapping`}><Icon name="pin" size={16} />Buka dashboard mapping</Link>
         </section>
       </div>
+      <ProgramDocs program="kampanye" year={year} />
       {book && <BookViewer book={CAMPAIGN_BOOK} onClose={() => setBook(false)} />}
       {poster !== null && <PosterViewer posters={CAMPAIGN_POSTERS} at={poster} onPick={setPoster} onClose={() => setPoster(null)} />}
     </>
@@ -1243,6 +1259,7 @@ function Diskusi() {
           <article key={d.title + d.date} className="kr-session"><b>{d.title}</b><span className="kr-muted">{d.date} · {d.speaker}</span><p>{d.summary}</p></article>
         ))}
       </section>
+      <ProgramDocs program="diskusi" />
     </>
   );
 }
@@ -1250,12 +1267,28 @@ function Diskusi() {
 const DOC_SHOWN = 12; // foto/video per kegiatan sebelum "Tampilkan semua"
 const docMedia = (d) => [...d.videos.map((v) => ({ ...v, video: true })), ...d.photos.map((id) => ({ id }))];
 
+// kegiatan terbaru dulu; tanpa year = semua tahun, tanpa program = semua program
+const docsOf = (year, program) => DOCUMENTATION.filter((d) => (!year || d.date.startsWith(year)) && (!program || d.program === program))
+  .sort((a, b) => b.date.localeCompare(a.date));
+
+// Dokumentasi satu program di bagian bawah halaman programnya (halaman Dokumentasi Kegiatan tetap memuat semuanya)
+function ProgramDocs({ program, year }) {
+  const rows = docsOf(year, program);
+  if (!rows.length) return null;
+  return (
+    <>
+      <div className="kr-row">
+        <h2 className="card-title">Dokumentasi kegiatan{year ? " " + year : ""}</h2>
+        <Link className="btn btn-sm" to={`${KARAKTER_BASE}/dokumentasi`}><Icon name="folder" size={14} />Semua dokumentasi</Link>
+      </div>
+      <DocGalleries rows={rows} />
+    </>
+  );
+}
+
 function Dokumentasi({ year, picker }) {
   const [program, setProgram] = useState("all");
-  const [open, setOpen] = useState({}); // kegiatan yang galerinya dibuka penuh
-  const [view, setView] = useState(null); // { doc, at } untuk tampilan besar
-  const ofYear = DOCUMENTATION.filter((d) => d.date.startsWith(year)).sort((a, b) => b.date.localeCompare(a.date));
-  const rows = ofYear.filter((d) => program === "all" || d.program === program);
+  const rows = docsOf(year, program === "all" ? null : program);
   const count = (key) => rows.reduce((n, d) => n + d[key].length, 0);
   const programs = [["all", "Semua"], ...KARAKTER_PROGRAMS.map((p) => [p.key, p.short.replace(/ \(.*\)$/, "")])];
   return (
@@ -1273,6 +1306,18 @@ function Dokumentasi({ year, picker }) {
           <Kpi icon="eye" label="Foto" value={fmtNum(count("photos"))} />
           <Kpi icon="star" label="Video" value={fmtNum(count("videos"))} />
         </div>
+        <DocGalleries rows={rows} />
+      </>}
+    </>
+  );
+}
+
+// satu kartu galeri per kegiatan; klik foto/video untuk tampilan besar
+function DocGalleries({ rows }) {
+  const [open, setOpen] = useState({}); // kegiatan yang galerinya dibuka penuh
+  const [view, setView] = useState(null); // { doc, at } untuk tampilan besar
+  return (
+    <>
         {rows.map((d) => {
           const media = docMedia(d);
           const shown = open[d.id] ? media : media.slice(0, DOC_SHOWN);
@@ -1302,7 +1347,6 @@ function Dokumentasi({ year, picker }) {
             </section>
           );
         })}
-      </>}
       {view && <MediaViewer doc={view.doc} at={view.at} onStep={(k) => setView((v) => ({ ...v, at: v.at + k }))} onClose={() => setView(null)} />}
     </>
   );

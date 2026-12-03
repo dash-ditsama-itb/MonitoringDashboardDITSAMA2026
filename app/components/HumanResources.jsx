@@ -1,18 +1,21 @@
 // Daftar nama SDM bersama semua program (GET /human-resources/members):
 // pemilih nama di form kegiatan + tabel kelola di halaman SDM.
 import { useEffect, useMemo, useState } from "react";
-import { SDM_POSITIONS } from "../config.js";
+import { SDM_POSITIONS, SDM_UNITS } from "../config.js";
 import { api, errorText } from "../lib/api.js";
 import { byLabel, canEditHumanResources, fmtDate, fmtNum, programLabel, PROGRAMS_AZ, splitPeople } from "../lib/format.js";
 import { useAuthStore } from "../stores/auth.js";
 import { invalidate, useApi } from "../stores/data.js";
 import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
-import { CheckGridSkeleton, EmptyState, ErrorNote, SearchInput, Sheet, Spinner, TableSkeleton, usePending } from "./ui.jsx";
+import { Bar, CheckGridSkeleton, EmptyState, ErrorNote, SearchInput, Sheet, Spinner, TableSkeleton, usePending } from "./ui.jsx";
 
 const ALL = "Semua";
 const LAINNYA = "__LAINNYA__";
 const UNUSED = "__BELUM__";   // filter program: nama yang belum terlibat di kegiatan mana pun
+const NO_UNIT = "__TANPA_UNIT__";   // filter unit: nama yang unitnya belum diisi
+// unit bawaan + unit lain yang sudah tersimpan (mis. diisi lewat versi lama daftar)
+const unitsOf = (members) => [...new Set([...SDM_UNITS, ...members.map((m) => m.affiliation).filter(Boolean)])];
 
 // sama dengan pencocokan di backend: huruf besar/kecil, spasi, dan tanda baca diabaikan
 export const sdmKey = (v) => String(v || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -31,12 +34,12 @@ export function positionsOf(members) {
 }
 
 // tambah beberapa nama sekaligus (pisahkan dengan Enter atau koma); nama yang sudah ada dipakai ulang
-async function addNames(position, text, existing) {
+async function addNames(position, text, existing, affiliation) {
   const out = [];
   for (const name of splitPeople(text)) {
     const found = [...existing, ...out].find((m) => sdmKey(m.name) === sdmKey(name));
     if (found) { if (!out.includes(found)) out.push(found); continue; }
-    const res = await api("/human-resources/member", { method: "POST", body: { position, name } });
+    const res = await api("/human-resources/member", { method: "POST", body: { position, name, ...(affiliation ? { affiliation } : {}) } });
     out.push({ ...res.data, activityCount: 0, isNew: true });
   }
   return out;
@@ -122,6 +125,7 @@ export function HumanResourcesTable() {
   const positions = positionsOf(members);
   const [position, setPosition] = useState(ALL);
   const [program, setProgram] = useState(ALL);
+  const [unit, setUnit] = useState(ALL);
   const [q, setQ] = useState("");
   const [usage, setUsage] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -135,6 +139,7 @@ export function HumanResourcesTable() {
   const byProgram = !data || members.some((m) => m.programs);
   const rows = members.filter((m) => (position === ALL || sdmKey(m.position) === sdmKey(position))
     && (program === ALL || (program === UNUSED ? !m.activityCount : m.programs?.includes(program)))
+    && (unit === ALL || (unit === NO_UNIT ? !m.affiliation : m.affiliation === unit))
     && (!q || sdmKey(m.name).includes(sdmKey(q))));
   // kegiatan tempat nama terlibat, ikut filter program
   const usedIn = (m) => (m.activities || []).filter((a) => program === ALL || a.program === program);
@@ -153,12 +158,41 @@ export function HumanResourcesTable() {
     if (await run(m.id, () => api("/human-resources/member/" + m.id, { method: "PATCH", body: { name } }), `Nama diubah menjadi "${name}".`)) setEditing(null);
   }
 
+  const setAffiliation = (m, affiliation) => run(m.id,
+    () => api("/human-resources/member/" + m.id, { method: "PATCH", body: { name: m.name, affiliation } }),
+    affiliation ? `Unit ${m.name}: ${affiliation}.` : `Unit ${m.name} dikosongkan.`);
+
   async function remove(m) {
     const ok = await confirmAction({ title: "Hapus nama ini?", danger: true, confirmText: "Hapus", body: `"${m.name}" akan dihapus dari daftar ${m.position}.` });
     if (ok) run(m.id, () => api("/human-resources/member/" + m.id, { method: "DELETE" }), "Nama dihapus.");
   }
 
+  // rekap: orang (nama unik) per unit; satu orang dengan beberapa peran dihitung sekali
+  const people = (list) => new Set(list.map((m) => sdmKey(m.name))).size;
+  const units = unitsOf(members);
+  const recap = [...units.map((u) => [u, u, members.filter((m) => m.affiliation === u)]), [NO_UNIT, "Belum diisi", members.filter((m) => !m.affiliation)]]
+    .map(([value, label, list]) => ({ value, label, count: people(list) })).filter((r) => r.count > 0);
+  const total = people(members);
+
   return (
+    <>
+    {members.length > 0 && (
+      <section className="card">
+        <div className="card-head"><div><h2 className="card-title">Rekap SDM per unit</h2>
+          <div className="card-sub">{fmtNum(total)} orang · fakultas/sekolah, unit kerja ITB lain, dan eksternal · klik unit untuk menyaring daftar di bawah</div></div></div>
+        <ul className="recap-list">
+          {recap.map((r) => (
+            <li key={r.value}>
+              <button type="button" className={unit === r.value ? "on" : ""} aria-pressed={unit === r.value} onClick={() => setUnit(unit === r.value ? ALL : r.value)}>
+                <span className={"prog-name" + (r.value === NO_UNIT ? " muted" : "")}>{r.label}</span>
+                <Bar value={(r.count / total) * 100} tone={r.value === NO_UNIT ? "warn" : ""} />
+                <b>{fmtNum(r.count)}</b>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     <section className="card tbl-card">
       <div className="tbl-head">
         <div>
@@ -185,14 +219,19 @@ export function HumanResourcesTable() {
             <option value={UNUSED}>Belum terlibat</option>
           </select>
         )}
+        <select className="tb-select" value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="Filter unit">
+          <option value={ALL}>Semua unit</option>
+          {units.map((u) => <option key={u} value={u}>{u}</option>)}
+          <option value={NO_UNIT}>Unit belum diisi</option>
+        </select>
       </div>
 
       <ErrorNote error={error} onRetry={() => reload()} />
 
       {!data && loading ? <TableSkeleton check={canEdit} /> : rows.length === 0 && !error ? (
-        q || program !== ALL ? (
-          <EmptyState icon="search" title={q ? `Tidak ada nama yang cocok dengan "${q}"` : program === UNUSED ? "Semua nama SDM sudah terlibat di kegiatan" : `Belum ada nama SDM di ${programLabel(program)}`}>
-            {q ? "Coba kata kunci lain." : "Ubah filter peran atau program."}
+        q || program !== ALL || unit !== ALL ? (
+          <EmptyState icon="search" title={q ? `Tidak ada nama yang cocok dengan "${q}"` : program === ALL ? "Tidak ada nama SDM untuk unit ini" : program === UNUSED ? "Semua nama SDM sudah terlibat di kegiatan" : `Belum ada nama SDM di ${programLabel(program)}`}>
+            {q ? "Coba kata kunci lain." : "Ubah filter peran, program, atau unit."}
           </EmptyState>
         ) : (
           <EmptyState icon="users" title="Belum ada nama SDM">
@@ -207,6 +246,7 @@ export function HumanResourcesTable() {
                 <tr>
                   <th>Nama</th>
                   <th>Peran</th>
+                  <th>Unit</th>
                   <th className="c-used">Terlibat di</th>
                   {canEdit && <th className="c-act"><span className="sr-only">Aksi</span></th>}
                 </tr>
@@ -222,6 +262,13 @@ export function HumanResourcesTable() {
                       ) : m.name}
                     </td>
                     <td>{m.position}</td>
+                    <td>{canEdit ? (
+                      <select className="tb-select" value={m.affiliation || ""} disabled={busyId === m.id} aria-label={"Unit " + m.name}
+                        onChange={(e) => setAffiliation(m, e.target.value)}>
+                        <option value="">– belum diisi –</option>
+                        {units.map((u) => <option key={u} value={u}>{u}</option>)}
+                      </select>
+                    ) : m.affiliation || <span className="muted">–</span>}</td>
                     <td className="c-used">{!m.activityCount ? <span className="muted">Belum terlibat</span> : !m.activities ? `${fmtNum(m.activityCount)} kegiatan` : (
                       <>
                         <button type="button" className="row-link" onClick={() => setUsage(m)}>{fmtNum(usedIn(m).length)} kegiatan</button>
@@ -269,6 +316,7 @@ export function HumanResourcesTable() {
         )}
       </Sheet>
     </section>
+    </>
   );
 }
 
@@ -276,13 +324,14 @@ function AddMembersSheet({ open, onClose, members, positions, defaultPosition })
   const [posSel, setPosSel] = useState(defaultPosition);
   const [posCustom, setPosCustom] = useState("");
   const [text, setText] = useState("");
+  const [affiliation, setAffiliation] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const position = posSel === LAINNYA ? posCustom.trim() : posSel;
   const count = splitPeople(text).length;
 
   useEffect(() => {
-    if (open) { setPosSel(defaultPosition); setPosCustom(""); setText(""); setErr(""); }
+    if (open) { setPosSel(defaultPosition); setPosCustom(""); setText(""); setAffiliation(""); setErr(""); }
   }, [open]);
 
   async function save() {
@@ -290,7 +339,7 @@ function AddMembersSheet({ open, onClose, members, positions, defaultPosition })
     if (!count) return setErr("Isi minimal satu nama.");
     setBusy(true); setErr("");
     try {
-      const out = await addNames(position, text, members.filter((m) => sdmKey(m.position) === sdmKey(position)));
+      const out = await addNames(position, text, members.filter((m) => sdmKey(m.position) === sdmKey(position)), affiliation);
       const fresh = out.filter((m) => m.isNew).length;
       toast(fresh === out.length ? `${fresh} nama ditambahkan ke ${position}.` : `${fresh} nama ditambahkan; ${out.length - fresh} sudah ada di ${position}.`);
       refreshMembers();
@@ -323,6 +372,12 @@ function AddMembersSheet({ open, onClose, members, positions, defaultPosition })
               <input placeholder="mis. Pamong" value={posCustom} onChange={(e) => setPosCustom(e.target.value)} />
             </label>
           )}
+          <label className="field"><span className="field-lab">Unit <span className="muted">(untuk semua nama di bawah; boleh dikosongkan)</span></span>
+            <select value={affiliation} onChange={(e) => setAffiliation(e.target.value)}>
+              <option value="">– belum diisi –</option>
+              {unitsOf(members).map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </label>
         </div>
         <label className="field">
           <span className="field-lab">Nama <span className="muted">({count} nama · pisahkan dengan Enter atau koma)</span></span>

@@ -4,7 +4,7 @@ import { ACCESS, RequireAccess } from "../../components/Access.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SugtFeedbackPanel, sugtFeedback, sugtRatedAspects } from "../../components/Sugt.jsx";
 import {
-  Bar, EmptyState, ErrorNote, Kpi, PageHead, PageSkeleton, Pending, ProgramTabs, RefreshButton, SearchInput, SelectField, Sheet, Spinner,
+  Bar, EmptyState, ErrorNote, Kpi, PageHead, PageSkeleton, Pending, ProgramAbout, ProgramTabs, RefreshButton, SearchInput, SelectField, Sheet, Spinner,
 } from "../../components/ui.jsx";
 import { byLabel, fmtNum, PROGRAMS_AZ, sortLabels, withoutAll } from "../../lib/format.js";
 import { useAuthStore } from "../../stores/auth.js";
@@ -65,6 +65,7 @@ function DosenPage() {
       </PageHead>
 
       <ProgramTabs items={tabs.map((t) => [t, t])} value={program} onChange={openTab} />
+      <ProgramAbout program={PROGRAMS_AZ.find((p) => p.label === program)} />
 
       {/* SUGT: umpan balik dari aplikasi SUGT, sama dengan di dashboard SUGT */}
       {isSugt && <SugtFeedbackPanel />}

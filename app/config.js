@@ -96,6 +96,8 @@ export const PROGRESS = [
 export const ISSUE_LEVELS = [["high", "Tinggi"], ["medium", "Sedang"], ["low", "Rendah"]];
 
 // Peran SDM yang umum (boleh ketik peran lain)
+// unit asal SDM untuk rekap halaman SDM: fakultas/sekolah ITB, unit kerja ITB lain, atau eksternal
+export const SDM_UNITS = ["FMIPA", "SITH", "SF", "FITB", "FTTM", "FTI", "STEI", "FTMD", "FTSL", "SAPPK", "FSRD", "SBM", "Unit kerja ITB lain", "Eksternal"];
 export const SDM_POSITIONS = ["Dosen", "Asisten", "Staff", "Mitra"];
 
 // Jenis PKS -> persen DPKS (dihitung otomatis di backend)

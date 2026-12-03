@@ -3,12 +3,12 @@ import { ChartCanvas } from "../../components/ChartCanvas.jsx";
 import { RequireAccess } from "../../components/Access.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import {
-  Bar, EmptyState, ErrorNote, Kpi, PageHead, PageSkeleton, Pagination, Pending, ProgramTabs, RefreshButton, SearchInput, Segmented, SelectField,
+  Bar, EmptyState, ErrorNote, Kpi, PageHead, PageSkeleton, Pagination, Pending, ProgramAbout, ProgramTabs, RefreshButton, SearchInput, Segmented, SelectField,
   Sheet, Spinner, TableSkeleton, usePending,
 } from "../../components/ui.jsx";
 import { RekapPeserta } from "../../components/RekapPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
-import { byLabel, fmtNum, fmtScore, programLabel, PROGRAMS_AZ, withoutAll } from "../../lib/format.js";
+import { byLabel, fmtNum, fmtScore, programLabel, withoutAll } from "../../lib/format.js";
 import { useApi } from "../../stores/data.js";
 import { useUiStore } from "../../stores/ui.js";
 
@@ -23,8 +23,6 @@ const SORTS = [["ujian", "Nilai ujian terpilih"], ["rata", "Rata-rata semua ujia
 const LOW = { C: 1, D: 1, E: 1 };
 // Program dipilih lewat tab di atas, bukan dropdown
 const FILTER_BAR = FILTERS.filter(([k]) => k !== "program");
-// tab pembuka sebelum daftar sheet diketahui: program pertama menurut abjad
-const DEFAULT_TAB = PROGRAMS_AZ[0].label;
 // tab urut abjad nama program yang tampil (sama seperti menu); tab tanpa sheet peserta ikut urutannya
 const sortTabs = (list) => [...list].sort(byLabel(sheetLabel));
 
@@ -64,21 +62,22 @@ const sheetLabel = (name) => { const api = rekapProgramApi(name); return api ? p
 // supaya angka gabungan "semua program" tidak tampil seolah mewakili semua peserta
 const covers = (d, n) => n > 0 && n >= 0.9 * d.kpi.totalParticipants;
 
-function KpiRow({ d, scope }) {
-  const graded = d.kpi.gradedCount > 0;
-  const prof = d.profile;
+function KpiRow({ d, scope, all }) {
+  const graded = !all && d.kpi.gradedCount > 0;
+  const prof = all ? null : d.profile;
   const roles = prof && covers(d, prof.answered.role) ? prof.roles.slice(0, 3) : [];
-  const asm = d.assessment && covers(d, d.assessment.answered) ? d.assessment : null;
+  const asm = !all && d.assessment && covers(d, d.assessment.answered) ? d.assessment : null;
   const lab = (t) => <>{t}<span className="kpi-prog">{scope}</span></>;
   const items = [
-    <Kpi key="tot" label={lab("Total peserta")} icon="users" value={fmtNum(d.kpi.totalParticipants)} />,
+    <Kpi key="tot" label={lab("Total peserta")} icon="users" value={fmtNum(d.kpi.totalParticipants)}
+      hint={all ? `terdata di sheet peserta ${d.filterOptions.programs.length} program; rekap di atas juga memuat program tanpa sheet` : undefined} />,
     ...roles.map((r) => <Kpi key={"role-" + r.name} label={lab(r.name)} icon="user" value={fmtNum(r.count)}
       hint={prof.fields.find((f) => f.roles.length === 1 && f.roles[0].name === r.name)?.name} />),
     <Kpi key="prov" label={lab("Provinsi")} value={fmtNum(d.kpi.totalProvinces)} icon="pin" />,
     prof && covers(d, prof.answered.regency) && <Kpi key="kab" label={lab("Kab./Kota")} value={fmtNum(prof.totalRegencies)} icon="pin" />,
     <Kpi key="sek" label={lab("Sekolah / instansi")} value={fmtNum(d.kpi.totalSchools)} icon="building" />,
     // sheet profil tanpa kolom nilai (mis. BTI) atau dengan nilai presentasi (EduQuest): kartu ujian tidak relevan
-    d.kpi.totalExams > 0 && (graded || (!roles.length && !asm)) && <Kpi key="ujian" label={lab("Ujian bernilai")} icon="clipboard" hint={graded ? undefined : "belum ada ujian yang dinilai"}
+    !all && d.kpi.totalExams > 0 && (graded || (!roles.length && !asm)) && <Kpi key="ujian" label={lab("Ujian bernilai")} icon="clipboard" hint={graded ? undefined : "belum ada ujian yang dinilai"}
       value={d.kpi.totalExamsWithData + (d.kpi.totalExams > d.kpi.totalExamsWithData ? " / " + d.kpi.totalExams : "")} />,
     // belum ada nilai: rata-rata & sudah dinilai disembunyikan
     graded && <Kpi key="avg" label={lab("Rata-rata · " + (d.kpi.selectedExamLabel || "–"))} icon="target"
@@ -221,8 +220,8 @@ export default function Peserta() {
 function PesertaPage() {
   const ui = useUiStore((s) => s.pst);
   const patch = useUiStore((s) => s.patch);
-  // tidak ada tampilan "semua program": tiap tab = satu sheet peserta, dibuka di tab pertama yang punya data
-  const program = ui.program === ALL ? DEFAULT_TAB : ui.program;
+  // tab pertama "Semua program" = gabungan semua sheet peserta; tab lain = satu sheet peserta
+  const program = ui.program;
   const base = withoutAll({ ...Object.fromEntries(FILTERS.map(([k]) => [k, ui[k]])), program });
   const query = { ...base, ...(ui.ujian !== "__LAST__" ? { ujian: ui.ujian } : {}) };
   const dash = useApi("/dashboard/peserta", { ...query, ...(ui.rankingSortBy !== "ujian" ? { rankingSortBy: ui.rankingSortBy } : {}) });
@@ -235,25 +234,26 @@ function PesertaPage() {
   const sheets = tabKey ? tabKey.split("|") : savedSheets;
   // semua program tetap jadi tab; yang belum punya sheet peserta menampilkan keterangan "Belum ada data peserta"
   const emptyTabs = sheets.length ? PROGRAMS.filter((p) => !sheets.some((x) => rekapProgramApi(x) === p.api)).map((p) => p.label) : [];
-  const tabs = sheets.length ? sortTabs([...sheets, ...emptyTabs]) : [];
+  const tabs = sheets.length ? [ALL, ...sortTabs([...sheets, ...emptyTabs])] : [];
   // backend menampilkan semua program bila sheet program tidak ada, jadi datanya tidak ditampilkan
   const noData = emptyTabs.includes(program);
-  // belum memilih tab, atau tab tersimpan sudah tidak ada sheetnya -> tab pertama (abjad) yang punya data
-  const firstTab = tabs.find((t) => !emptyTabs.includes(t));
+  // tab tersimpan sudah tidak ada sheetnya -> kembali ke Semua program
   useEffect(() => {
-    if (firstTab && (ui.program === ALL ? program !== firstTab : !tabs.includes(program))) openTab(firstTab);
-  }, [firstTab, tabs, program]);
+    if (tabs.length && !tabs.includes(program)) openTab(ALL);
+  }, [tabs, program]);
   const setFilter = (k, v) => patch("pst", { [k]: v, page: 1 });
   const resetFilters = { ...Object.fromEntries(FILTER_BAR.map(([k]) => [k, ALL])), ujian: "__LAST__", page: 1 };
   const openTab = (p) => patch("pst", { ...resetFilters, program: p, search: "", schoolSearch: "", rankAll: false, sekAll: false });
   const active = FILTER_BAR.some(([k]) => ui[k] !== ALL) || ui.ujian !== "__LAST__";
-  // pilihan ujian hanya untuk sheet yang punya nilai ujian (bukan BTI / EduQuest)
-  const showUjian = (d?.kpi.totalExamsWithData ?? 0) > 0 || ui.ujian !== "__LAST__";
+  // pilihan ujian hanya untuk sheet yang punya nilai ujian (bukan BTI / EduQuest, bukan gabungan semua program)
+  const showUjian = program !== ALL && ((d?.kpi.totalExamsWithData ?? 0) > 0 || ui.ujian !== "__LAST__");
   // nama program milik data yang sedang tampil, ditulis di setiap judul kartu & grafik
   // (saat tab/filter berganti, data lama tampil pudar dengan nama programnya sendiri sampai data baru siap)
   const dataProgram = useRef(program);
   if (dash.fresh) dataProgram.current = program;
-  const scope = sheetLabel(dataProgram.current);
+  // gabungan semua program: bagian nilai (rata-rata, indeks, peringkat) tidak ditampilkan karena ujian tiap program berbeda
+  const all = dataProgram.current === ALL;
+  const scope = all ? "semua program" : sheetLabel(dataProgram.current);
 
   return (
     <div className="page">
@@ -261,9 +261,10 @@ function PesertaPage() {
         <RefreshButton reload={dash.reload} />
       </PageHead>
 
-      {tabs.length > 0 && <ProgramTabs items={tabs.map((p) => [p, sheetLabel(p)])} value={program} onChange={openTab} />}
+      {tabs.length > 0 && <ProgramTabs items={tabs.map((p) => [p, p === ALL ? "Semua program" : sheetLabel(p)])} value={program} onChange={openTab} />}
+      <ProgramAbout program={PROGRAMS.find((p) => p.api === rekapProgramApi(program))} />
 
-      <RekapPeserta highlight={rekapProgramApi(program)} highlightLabel={sheetLabel(program)} scope="semua program" />
+      <RekapPeserta highlight={program === ALL ? undefined : rekapProgramApi(program)} highlightLabel={program === ALL ? undefined : sheetLabel(program)} scope="semua program" />
 
       {noData ? (
         <section className="card">
@@ -294,12 +295,12 @@ function PesertaPage() {
         </>
       ) : (
         <Pending busy={dash.loading}>
-          <KpiRow d={d} scope={scope} />
-          <Profile d={d} scope={scope} />
-          <Assessment d={d} scope={scope} />
-          <Charts d={d} scope={scope} />
+          <KpiRow d={d} scope={scope} all={all} />
+          {!all && <Profile d={d} scope={scope} />}
+          {!all && <Assessment d={d} scope={scope} />}
+          <Charts d={d} scope={scope} all={all} />
           {/* belum ada nilai sama sekali untuk filter ini: peringkat disembunyikan */}
-          {d.kpi.gradedCount > 0 && <Ranking d={d} scope={scope} sort={ui.rankingSortBy} onSort={(v) => patch("pst", { rankingSortBy: v })} showAll={ui.rankAll} onToggle={() => patch("pst", { rankAll: !ui.rankAll })} />}
+          {!all && d.kpi.gradedCount > 0 && <Ranking d={d} scope={scope} sort={ui.rankingSortBy} onSort={(v) => patch("pst", { rankingSortBy: v })} showAll={ui.rankAll} onToggle={() => patch("pst", { rankAll: !ui.rankAll })} />}
           {d.schools.length > 0 && <Schools d={d} scope={scope} />}
         </Pending>
       )}
@@ -309,7 +310,7 @@ function PesertaPage() {
   );
 }
 
-function Charts({ d, scope }) {
+function Charts({ d, scope, all }) {
   const c = useMemo(() => {
     const sel = d.kpi.selectedExamKey;
     const trend = {
@@ -344,7 +345,7 @@ function Charts({ d, scope }) {
   );
   // grafik tanpa data untuk filter ini tidak ditampilkan; sisanya tetap berpasangan dua kolom
   const rows = [
-    [
+    all ? [] : [
       d.charts.scoreTrend.some((x) => x.averageScore != null) && card("Perkembangan nilai akhir", "Rata-rata nilai per tanggal ujian; batang gelap = ujian terpilih", c.trend, 240),
       d.charts.indexDistribution.some((x) => x.count > 0) && card("Distribusi indeks", "Jumlah peserta per indeks · ujian " + (d.kpi.selectedExamLabel || "–") + " (oranye = C ke bawah)", c.idx, 240),
     ],
