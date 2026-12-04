@@ -55,10 +55,12 @@ export function InfoTip({ k, now }) {
           <b className="info-title">{info.title}</b>
           <p>{info.arti}</p>
           {now && <p className="info-now">{now}</p>}
-          <div className="info-sec">
-            <span>Cara hitung</span>
-            <p>{info.rumus}</p>
-          </div>
+          {info.rumus && (
+            <div className="info-sec">
+              <span>Cara hitung</span>
+              <p>{info.rumus}</p>
+            </div>
+          )}
           {info.skor && (
             <dl className="info-tbl">
               {info.skor.map(([a, b]) => <div key={a} className={b.length > 14 ? "long" : ""}><dt>{a}</dt><dd>{b}</dd></div>)}

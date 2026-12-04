@@ -58,6 +58,11 @@ export const KPI = {
     skor: STATUS_KEGIATAN,
     catatan: "Status program: Selesai bila semua kegiatan Selesai; Sedang berlangsung bila ada kegiatan Selesai atau Berlangsung; selain itu Belum dilaksanakan. Angka ini sama di Portofolio Program dan di dashboard program.",
   },
+  programLinks: {
+    title: "Rincian per Program",
+    arti: "Tautan ke Dashboard Program masing-masing: progres, linimasa, agenda, dan kegiatan telat.",
+    catatan: "Program yang tampil mengikuti filter periode.",
+  },
   lastActivity: {
     title: "Kegiatan Terakhir",
     arti: "Kegiatan paling baru yang tanggalnya hari ini atau sebelumnya.",
