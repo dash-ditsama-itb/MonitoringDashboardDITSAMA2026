@@ -207,6 +207,16 @@ a{color:var(--blue-ink);text-underline-offset:3px}
 .pc-second{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:12px;border-top:1px dashed var(--line)}
 .pc-val.sm{font-size:30px}
 .pc-last{display:flex;flex-direction:column;gap:6px;padding:18px 20px;min-width:0}
+/* kartu dua baris (semua program): Program Selesai + tautan program, Kegiatan Selesai + Kegiatan Terakhir */
+.progress-card.with-links{grid-template-columns:minmax(200px,280px) minmax(0,1fr)}
+.pc-links{display:flex;flex-direction:column;gap:6px;padding:18px 20px;min-width:0}
+.pc-links .prog-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.pc-links .prog-links a{margin:0;padding:2px 11px;background:var(--pale)}
+.pc-links .prog-links a:hover,.pc-links .prog-links a:focus-visible{background:var(--navy)}
+.with-links>.pc-progress,.with-links>.pc-links{border-bottom:1px dashed var(--line-2)}
+.with-links>.pc-second{margin:0;padding:18px 20px;border-top:0;border-right:1px solid var(--line)}
+.with-links>.pc-second .meter{height:8px;margin-top:4px}
+.with-links>.pc-links+.pc-last{grid-column:1/-1}
 .pc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .pc-head .row-link,.pc-head .pc-name{font-size:15.5px;line-height:1.35;color:var(--ink)}
 .pc-desc{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink-2);max-width:80ch}
@@ -1098,7 +1108,9 @@ span.asp-lab{cursor:default}
   .metric-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   .progress-card{grid-template-columns:minmax(0,1fr);padding:0}
   .pc-progress{border-right:0;border-bottom:1px solid var(--line);padding:16px}
-  .pc-last{padding:16px}
+  .pc-last,.pc-links{padding:16px}
+  .progress-card.with-links{grid-template-columns:minmax(0,1fr)}
+  .with-links>.pc-second{padding:16px;border-right:0;border-bottom:1px dashed var(--line-2)}
   .stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}
   .filter-bar .field{max-width:none}
 }

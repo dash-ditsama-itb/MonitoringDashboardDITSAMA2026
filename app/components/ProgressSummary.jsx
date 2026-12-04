@@ -34,13 +34,21 @@ function describe(a) {
  * value/unit/note opsional: angka besar (mis. "3/10") + satuannya + keterangan di bawah bar; default `${progress}%`.
  * status opsional: [label, nada] status program, tampil di samping angka.
  * second opsional: angka kedua di bawahnya { label, value, unit, progress } (mis. Kegiatan Selesai).
+ * links opsional: tautan rincian per program; kartu jadi dua baris: angka utama + tautan, angka kedua + kegiatan terakhir.
  */
-export function ProgressSummary({ label, info, progress, value, unit, note, status, second, others, othersLabel = "Periode lain", kpi, last, showProgram }) {
+export function ProgressSummary({ label, info, progress, value, unit, note, status, second, links, others, othersLabel = "Periode lain", kpi, last, showProgram }) {
   const [open, setOpen] = useState(false);
   const full = !!last?.participants;
   const name = showProgram ? `${programLabel(last?.program)} — ${last?.name}` : last?.name;
+  const secondBlock = second && (
+    <div className="pc-second">
+      <span className="kpi-lab"><Icon name="checkCircle" size={15} />{second.label}</span>
+      <div className="pc-valrow"><b className="pc-val sm">{second.value}</b>{second.unit && <span className="pc-unit">{second.unit}</span>}</div>
+      <Bar value={second.progress} tone={second.progress >= 80 ? "ok" : second.progress >= 50 ? "" : "warn"} />
+    </div>
+  );
   return (
-    <section className="card progress-card">
+    <section className={"card progress-card" + (links ? " with-links" : "")}>
       <div className="pc-progress">
         <span className="kpi-lab"><Icon name="trend" size={15} />{label}<InfoTip k={info} now={kpi && `Saat ini: ${kpi.totalDone} selesai dari ${kpi.totalActivities} kegiatan (${kpi.totalOngoing} berlangsung, ${kpi.totalLate ?? 0} telat update, ${kpi.totalUpcoming} akan datang).`} /></span>
         <div className="pc-valrow"><b className="pc-val">{value ?? progress + "%"}</b>{unit && <span className="pc-unit">{unit}</span>}
@@ -58,14 +66,16 @@ export function ProgressSummary({ label, info, progress, value, unit, note, stat
             ))}
           </div>
         )}
-        {second && (
-          <div className="pc-second">
-            <span className="kpi-lab"><Icon name="checkCircle" size={15} />{second.label}</span>
-            <div className="pc-valrow"><b className="pc-val sm">{second.value}</b>{second.unit && <span className="pc-unit">{second.unit}</span>}</div>
-            <Bar value={second.progress} tone={second.progress >= 80 ? "ok" : second.progress >= 50 ? "" : "warn"} />
-          </div>
-        )}
+        {!links && secondBlock}
       </div>
+      {links && (
+        <div className="pc-links">
+          <span className="kpi-lab"><Icon name="grid" size={15} />Rincian per Program<InfoTip k="programLinks" /></span>
+          <span className="pc-note">Klik program untuk membuka Dashboard Program.</span>
+          <div className="prog-links">{links}</div>
+        </div>
+      )}
+      {links && secondBlock}
       <div className="pc-last">
         <span className="kpi-lab"><Icon name="checkCircle" size={15} />Kegiatan Terakhir<InfoTip k="lastActivity" /></span>
         {!last ? <p className="pc-desc muted">Belum ada kegiatan yang terlaksana.</p> : (

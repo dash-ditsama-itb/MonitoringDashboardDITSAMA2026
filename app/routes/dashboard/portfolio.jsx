@@ -72,9 +72,11 @@ function PortfolioPage() {
         <Pending busy={loading}>
           {shown && <ProgramAbout program={shown} />}
           <Progress kpi={d.kpi} portfolio={d.portfolio} sugt={d.sugt} program={shown} last={last} period={d.period} periods={d.periods} programs={scope} />
-          <p className="note prog-links"><Icon name="info" size={16} />
-            <span>Rincian per program (progres, linimasa, agenda, kegiatan telat) ada di Dashboard Program:{" "}
-              {(shown ? [shown] : scope).map((p) => <Link key={p.api} to={p.api === "sugt" ? "/dashboard/sugt" : `/dashboard/program/${p.key}`}>{p.label}</Link>)}</span></p>
+          {/* semua program: tautannya ada di dalam kartu kemajuan */}
+          {shown && (
+            <p className="note prog-links"><Icon name="info" size={16} />
+              <span>Rincian per program (progres, linimasa, agenda, kegiatan telat) ada di Dashboard Program:{" "}<ProgramLink program={shown} /></span></p>
+          )}
           {/* SUGT: performa & kinerja tampil di antara kartu luring/daring dan kartu umpan balik */}
           {shown?.api === "sugt" ? <SugtSummary>{performa}</SugtSummary> : performa}
 
@@ -123,6 +125,11 @@ function PortfolioSkeleton() {
   );
 }
 
+// tautan ke Dashboard Program satu program
+function ProgramLink({ program }) {
+  return <Link to={program.api === "sugt" ? "/dashboard/sugt" : `/dashboard/program/${program.key}`}>{program.label}</Link>;
+}
+
 // semua program: jumlah program selesai (termasuk SUGT) / total program; satu program: aktivitas selesai / total aktivitasnya
 function Progress({ kpi, portfolio, sugt, program, last, period, periods, programs }) {
   if (program) return <ProgramProgress program={program} kpi={kpi} last={last} showProgram period={period} periods={periods} />;
@@ -134,7 +141,7 @@ function Progress({ kpi, portfolio, sugt, program, last, period, periods, progra
     : null;
   return <ProgressSummary label={"Program Selesai" + scopeText(period)} info="progress" kpi={kpi} progress={p}
     value={`${done}/${programs.length}`} unit={`program (${p}%)`} note={activities ? null : "Belum ada kegiatan tercatat"}
-    second={activities} last={last} showProgram />;
+    second={activities} links={programs.length ? programs.map((pr) => <ProgramLink key={pr.api} program={pr} />) : null} last={last} showProgram />;
 }
 
 // filter Semua program: Umpan Balik Peserta = rata-rata umpan balik tiap program (termasuk SUGT), bobot sama
