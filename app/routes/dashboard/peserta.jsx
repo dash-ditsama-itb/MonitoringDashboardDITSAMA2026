@@ -96,8 +96,60 @@ const roleColor = (name, i) => ROLE_COLORS[name] || ["#3a6db0", "#E08A2E", "#16A
 // "Kecerdasan Artifisial & Penguatan Karakter" -> dua baris label
 const twoLines = (s) => String(s).split(/ (?=(?:dan|&) )/);
 
+const TIPE_COLORS = ["#3a6db0", "#E08A2E", "#16A34A", "#8B5CF6", "#0891B2"];
+// "Kabupaten Bandung Barat" -> "Kab. Bandung Barat" supaya label grafik tidak terpotong
+const shortKab = (s) => String(s).replace(/^Kabupaten\s+/i, "Kab. ");
+
+/**
+ * Sebaran kab./kota dan tipe sekolah (mis. Peserta_Maung STEMBA: SMA/SMK per kab./kota).
+ * Backend hanya mengirim jumlah kab./kota, jadi rinciannya dihitung dari daftar peserta dengan filter yang sama.
+ * Hanya untuk sheet yang kolom kab./kotanya terisi (≥90%) dan berisi lebih dari satu kab./kota.
+ */
+function useWilayah(d, query, all) {
+  const p = d?.profile;
+  const enabled = !all && !!p && covers(d, p.answered.regency) && p.totalRegencies > 1;
+  const list = useApi("/peserta/participants", { ...query, page: 1, perPage: 5000 }, { enabled });
+  const data = enabled && list.fresh ? list.data?.data : null;
+  return useMemo(() => {
+    const rows = (data || []).filter((r) => r.kabupaten);
+    if (!rows.length) return null;
+    const uniq = (a) => [...new Set(a.filter(Boolean))];
+    // kolom Tipe dipakai hanya bila isinya memang tipe (sheet tanpa kolom Tipe mengisi tipe dengan peran)
+    const types = uniq(rows.map((r) => r.tipe)).sort((a, b) => a.localeCompare(b, "id"));
+    const typed = types.length >= 2 && types.length <= TIPE_COLORS.length && rows.some((r) => r.tipe && r.tipe !== r.peran);
+    const kabs = uniq(rows.map((r) => r.kabupaten)).map((name) => {
+      const list = rows.filter((r) => r.kabupaten === name);
+      return { name, count: list.length, schools: uniq(list.map((r) => r.sekolah)).length,
+        byType: types.map((t) => list.filter((r) => r.tipe === t).length) };
+    }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "id")).slice(0, 40);
+    const stacked = { indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: typed, position: "top", align: "end" },
+        tooltip: { callbacks: { footer: (items) => { const k = kabs[items[0]?.dataIndex]; return k ? `${k.count} peserta · ${k.schools} sekolah` : ""; } } } },
+      scales: { x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } } };
+    const kab = { type: "bar", options: stacked,
+      data: { labels: kabs.map((k) => shortKab(k.name)),
+        datasets: typed
+          ? types.map((t, i) => ({ label: t, data: kabs.map((k) => k.byType[i]), backgroundColor: TIPE_COLORS[i], borderRadius: 4, maxBarThickness: 18 }))
+          : [{ label: "Peserta", data: kabs.map((k) => k.count), backgroundColor: BLUE, borderRadius: 4, maxBarThickness: 18 }] } };
+    if (!typed) return { kab, kabCount: kabs.length, kabTotal: p.totalRegencies };
+    // tipe × peran (mis. SMA/SMK × Guru/Wakasek Kurikulum)
+    const roles = uniq(rows.map((r) => r.peran));
+    const typeStats = types.map((t) => {
+      const list = rows.filter((r) => r.tipe === t);
+      return { name: t, count: list.length, schools: uniq(list.map((r) => r.sekolah)).length, kabs: uniq(list.map((r) => r.kabupaten)).length };
+    });
+    const tipe = { type: "bar",
+      options: { ...stacked, plugins: { legend: { display: roles.length > 1, position: "top", align: "end" } } },
+      data: { labels: types,
+        datasets: roles.length > 1
+          ? roles.map((r, i) => ({ label: r, data: types.map((t) => rows.filter((x) => x.tipe === t && x.peran === r).length), backgroundColor: roleColor(r, i), borderRadius: 4, maxBarThickness: 30 }))
+          : [{ label: "Peserta", data: typeStats.map((t) => t.count), backgroundColor: BLUE, borderRadius: 4, maxBarThickness: 30 }] } };
+    return { kab, kabCount: kabs.length, kabTotal: p.totalRegencies, tipe, typeStats, roles };
+  }, [data, p]);
+}
+
 /** Profil peserta dari kolom tambahan sheet (mis. Peserta_BTI): bidang × peran, jenis kelamin, ukuran kaos, kesehatan. */
-function Profile({ d, scope }) {
+function Profile({ d, scope, wilayah: w }) {
   const p = d.profile;
   const charts = useMemo(() => {
     if (!p) return null;
@@ -137,10 +189,24 @@ function Profile({ d, scope }) {
         <div><span>Riwayat penyakit</span><b>{fmtNum(p.health.withIllness)}</b><small className="stat-hint">peserta</small></div>
         <div><span>Riwayat alergi</span><b>{fmtNum(p.health.withAllergy)}</b><small className="stat-hint">peserta</small></div>
       </div>),
+    w?.tipe && card("Peserta per tipe sekolah", w.roles.length > 1 ? "Dipecah per peran" : "Jumlah peserta per tipe",
+      <>
+        <div className="stat-row" style={{ gridTemplateColumns: `repeat(${w.typeStats.length},minmax(0,1fr))` }}>
+          {w.typeStats.map((t) => (
+            <div key={t.name}><span>{t.name}</span><b>{fmtNum(t.schools)}</b><small className="stat-hint">sekolah · {fmtNum(t.count)} peserta · {fmtNum(t.kabs)} kab./kota</small></div>
+          ))}
+        </div>
+        <ChartCanvas config={w.tipe} height={Math.max(150, w.typeStats.length * 56 + 50)} />
+      </>),
   ].filter(Boolean);
   const pairs = [];
   for (let i = 0; i < cards.length; i += 2) pairs.push(cards.slice(i, i + 2));
-  return pairs.map((r, i) => (r.length > 1 ? <div className="grid g-2" key={i}>{r}</div> : r[0]));
+  return <>
+    {pairs.map((r, i) => (r.length > 1 ? <div className="grid g-2" key={i}>{r}</div> : r[0]))}
+    {w?.kab && card("Sebaran kabupaten/kota",
+      (w.kabCount < w.kabTotal ? `${w.kabCount} terbanyak dari ${w.kabTotal} kab./kota` : `${w.kabTotal} kab./kota`) + " · urut jumlah peserta" + (w.tipe ? ", dipecah per tipe sekolah" : ""),
+      <ChartCanvas config={w.kab} height={w.kabCount * 22 + 70} />)}
+  </>;
 }
 
 // kriteria dinilai 1–5, sedangkan NILAI rata-rata di sheet bisa sudah dijadikan skala 100
@@ -254,6 +320,7 @@ function PesertaPage() {
   // gabungan semua program: bagian nilai (rata-rata, indeks, peringkat) tidak ditampilkan karena ujian tiap program berbeda
   const all = dataProgram.current === ALL;
   const scope = all ? "semua program" : sheetLabel(dataProgram.current);
+  const wilayah = useWilayah(d, query, all);
 
   return (
     <div className="page">
@@ -296,9 +363,9 @@ function PesertaPage() {
       ) : (
         <Pending busy={dash.loading}>
           <KpiRow d={d} scope={scope} all={all} />
-          {!all && <Profile d={d} scope={scope} />}
+          {!all && <Profile d={d} scope={scope} wilayah={wilayah} />}
           {!all && <Assessment d={d} scope={scope} />}
-          <Charts d={d} scope={scope} all={all} />
+          <Charts d={d} scope={scope} all={all} wilayah={wilayah} />
           {/* belum ada nilai sama sekali untuk filter ini: peringkat disembunyikan */}
           {!all && d.kpi.gradedCount > 0 && <Ranking d={d} scope={scope} sort={ui.rankingSortBy} onSort={(v) => patch("pst", { rankingSortBy: v })} showAll={ui.rankAll} onToggle={() => patch("pst", { rankAll: !ui.rankAll })} />}
           {d.schools.length > 0 && <Schools d={d} scope={scope} />}
@@ -310,7 +377,7 @@ function PesertaPage() {
   );
 }
 
-function Charts({ d, scope, all }) {
+function Charts({ d, scope, all, wilayah }) {
   const c = useMemo(() => {
     const sel = d.kpi.selectedExamKey;
     const trend = {
@@ -350,7 +417,8 @@ function Charts({ d, scope, all }) {
       d.charts.indexDistribution.some((x) => x.count > 0) && card("Distribusi indeks", "Jumlah peserta per indeks · ujian " + (d.kpi.selectedExamLabel || "–") + " (oranye = C ke bawah)", c.idx, 240),
     ],
     [
-      d.charts.topProvinces.length > 0 && card("Sebaran provinsi", "10 provinsi terbanyak", c.prov, 300),
+      // satu provinsi saja (mis. MAUNG STEMBA, Jawa Barat) sudah terwakili grafik kab./kota
+      d.charts.topProvinces.length > (wilayah?.kab ? 1 : 0) && card("Sebaran provinsi", "10 provinsi terbanyak", c.prov, 300),
       // sheet tanpa kolom fakultas (mis. EduQuest, BTI) hanya berisi "(kosong)"
       d.charts.topFaculties.some((x) => x.name !== "(kosong)") && card("Fakultas / jurusan", "10 terbanyak", c.fak, 300),
     ],
