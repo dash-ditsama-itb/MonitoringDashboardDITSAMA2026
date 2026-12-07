@@ -167,6 +167,8 @@ function portfolioRows(items, sugt, programs = PROGRAMS_AZ) {
       pics: [], completedActivities: 0, ongoingActivities: 0, lateActivities: 0, totalActivities: 0,
       ...items.find((x) => x.program === pr.api), program: pr.api, label: pr.label,
     };
+    // PIC program dari config (mis. MAUNG STEMBA) ikut tampil walau belum ada kegiatan yang mencatatnya
+    if (pr.pic && !p.pics.includes(pr.pic)) p.pics = [...p.pics, pr.pic];
     return p.program === "sugt" ? withSugt(p, sugt) : p;
   });
 }

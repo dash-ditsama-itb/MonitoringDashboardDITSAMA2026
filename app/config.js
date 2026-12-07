@@ -35,6 +35,12 @@ export const PROGRAMS = [
   { key: "MAUNG",         api: "maung",              label: "MAUNG",
     fullName: "Sekolah Manusia Unggul",
     desc: "Sekolah Maung (Sekolah Manusia Unggul) 2026 merupakan program Dinas Pendidikan Provinsi Jawa Barat melalui Bidang Guru dan Tenaga Kependidikan, yang diselenggarakan sebagai langkah awal penyiapan SMA dan SMK Manusia Unggul di Jawa Barat. Program ini merupakan salah satu upaya Pemerintah Provinsi Jawa Barat dalam memastikan kesiapan pendidik untuk mewujudkan generasi yang unggul, berkarakter, dan berdaya saing global. Melalui program ini, 2.946 guru pada 41 SMA/SMK Manusia Unggul diases dan dipetakan kompetensinya, meliputi pedagogi, penguasaan substansi, kepemimpinan, serta karakter berlandaskan filosofi Pancawaluya. Hasil asesmen menjadi dasar penyusunan rencana pengembangan kompetensi bagi setiap guru." },
+  // program kegiatan tambahan (dibuat di Pengaturan Akun, kunci "maung_stemba"); dicantumkan di sini agar punya judul, deskripsi, dan PIC.
+  // pic = PIC program yang tampil di Kinerja Portofolio walau belum ada kegiatan yang mencatat PIC.
+  { key: "MAUNG_STEMBA",  api: "maung_stemba",       label: "MAUNG STEMBA",
+    fullName: "Peningkatan Kompetensi Guru Sekolah Maung (Pelatihan Penyusunan Kurikulum STEMBA)",
+    pic: "Winda Vellisa Virgiani",
+    desc: "Sekolah Maung (Manusia Unggul) adalah program sekolah unggulan jenjang SMA/SMK dari Pemerintah Provinsi Jawa Barat. Programnya mencakup 41 sekolah negeri (28 SMAN dan 13 SMKN) dan bertujuan menghasilkan lulusan yang unggul secara akademik maupun nonakademik serta berkarakter berdasarkan nilai budaya Jawa Barat. Untuk mendukung program ini, program Sekolah Maung bekerja sama dengan Direktorat Persiapan Bersama (DITSAMA) ITB menyelenggarakan Pelatihan Penyusunan Kurikulum STEMBA (Science, Technology, Engineering, Mathematics, Business, Art) pada 30 November-3 Desember 2026 di Kampus ITB Ganesha. Pelatihan ini diikuti 82 guru dan wakil kepala sekolah bagian kurikulum, dua orang dari setiap Sekolah Maung dengan berbagai mata pelajaran yang diampunya. Peserta belajar secara bertahap, mulai dari merancang aktivitas STEMBA untuk mata pelajarannya sendiri, lalu proyek bersama mata pelajaran serumpun, hingga kurikulum lintas mata pelajaran yang berangkat dari persoalan nyata. Hasilnya berupa dokumen Kurikulum STEMBA untuk setiap peserta dan 14 poster kurikulum yang dipresentasikan dan mendapat masukan dari profesor ITB." },
   // kelas luring & daring SUGT dicatat di aplikasi SUGT; kegiatan lainnya dicatat di dashboard ini
   { key: "SUGT",          api: "sugt",               label: "SUGT",
     fullName: "Sekolah Unggul Garuda Transformasi",
@@ -120,6 +126,7 @@ export const REKAP_PESERTA = [
   { label: "SUGT",               programs: ["sugt"],                 value: 5880, status: "Proses PKS", period: "2026" },
   { label: "WIT",                programs: ["wit"],                  value: 500,  status: "Proses PKS", period: "2026" },
   { label: "MAUNG",              programs: ["maung"],                value: 3000, status: "Proses PKS", period: "2026" },
+  { label: "MAUNG STEMBA",       programs: ["maung_stemba"],         value: 82,   status: "Terlayani", period: "2026" },
 ];
 
 // Dua dashboard DITSAMA (pilihan setelah masuk di "/" dan tombol "Pindah ke …" di menu). Satu login untuk keduanya.
