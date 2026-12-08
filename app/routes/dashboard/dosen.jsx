@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChartCanvas } from "../../components/ChartCanvas.jsx";
+import { DailyFormFeedback } from "../../components/DailyFormFeedback.jsx";
 import { ACCESS, RequireAccess } from "../../components/Access.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { SugtFeedbackPanel, sugtFeedback, sugtRatedAspects } from "../../components/Sugt.jsx";
@@ -49,6 +50,8 @@ function DosenPage() {
   useEffect(() => { if (progKey) setSavedProgs(progKey.split("|")); }, [progKey]);
   // backend menampilkan semua program bila program tidak ada datanya, jadi datanya tidak ditampilkan
   const noData = savedProgs.length > 0 && !savedProgs.includes(program);
+  // formulir harian tanpa nama narasumber (mis. MAUNG STEMBA): ringkasan per hari, aspek, dan komentar
+  const daily = d?.dailyForms?.find((f) => f.program.toLowerCase() === program.toLowerCase());
   const select = (key) => patch("dsn", { sel: key });
   const openTab = (p) => patch("dsn", { ...Object.fromEntries(FILTER_BAR.map(([k]) => [k, ALL])), program: p, sel: "", search: "" });
   const active = FILTER_BAR.some(([k]) => ui[k] !== ALL) || ui.minResp !== "1";
@@ -70,7 +73,15 @@ function DosenPage() {
       {/* SUGT: umpan balik dari aplikasi SUGT, sama dengan di dashboard SUGT */}
       {isSugt && <SugtFeedbackPanel />}
 
-      {noData ? (isSugt
+      {daily ? (
+        <Pending busy={loading}>
+          <SectionHead icon="message" title={`Umpan balik ${program} per hari`}
+            sub={`Formulir umpan balik peserta tiap hari pelatihan · skala 1–${daily.scale}`} />
+          <DailyFormFeedback form={daily} />
+          <SectionHead icon="trend" title="Dibandingkan program lain" sub="Skor umpan balik tiap program, skala 100" />
+          <ProgramFeedback d={d} program={program} />
+        </Pending>
+      ) : noData ? (isSugt
         // perbandingan dengan program lain, SUGT disorot
         ? d?.programFeedback?.length > 0 && <ProgramFeedbackCard list={d.programFeedback} program="SUGT" />
         : <section className="card">

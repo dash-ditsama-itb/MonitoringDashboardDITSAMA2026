@@ -945,6 +945,31 @@ span.asp-lab{cursor:default}
 .sesi{list-style:none;margin:0 0 14px;padding:0}
 .sesi li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 .sesi li:last-child{border-bottom:0}
+/* umpan balik formulir harian (MAUNG STEMBA) */
+.daily-head{flex-wrap:wrap;gap:12px}
+.daily-asp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 22px}
+.daily-asp li{display:flex;flex-direction:column;gap:6px}
+.daily-asp-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:700;color:var(--ink)}
+.daily-asp-top b{font-size:20px;color:var(--navy);font-variant-numeric:tabular-nums}
+.daily-dist{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--subtle)}
+.daily-dist span{display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;min-width:0}
+.daily-asp small{font-size:11.5px}
+.daily-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+@media (max-width:1100px){.daily-grid{grid-template-columns:minmax(0,1fr)}}
+.daily-tbl th{white-space:normal;min-width:64px;vertical-align:bottom}
+.daily-tbl td.daily-day{white-space:nowrap}
+.daily-tbl td.below{color:var(--warn-ink);background:var(--warn-bg)}
+.daily-tbl tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.daily-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.daily-chips .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.daily-chips .chip span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.daily-chips .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.daily-chips .chip.on span{color:#DCE6F5}
+.check-inline{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.daily-cmts{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;margin-top:6px}
+.daily-cmts .quote{margin:0}
+.daily-cmts figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.daily-more{margin-top:10px}
 .quote{margin:0 0 10px;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
 .quote blockquote{margin:0;font-size:13.5px;line-height:1.55;color:var(--ink)}
 .quote figcaption{font-size:12px;color:var(--muted);margin-top:5px}
