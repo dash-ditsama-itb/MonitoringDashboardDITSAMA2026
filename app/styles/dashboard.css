@@ -1003,7 +1003,10 @@ span.asp-lab{cursor:default}
 .gate-info-body{overflow-y:auto;padding-right:10px;color:#DCE7F5;font-size:14px;line-height:1.7;max-width:62ch;
   scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.35) transparent}
 .gate-info-body:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
-.gate-info-body p{margin:0 0 12px}
+/* rata kiri-kanan; pemenggalan kata (lang="id") mencegah jarak antarkata terlalu lebar di kolom sempit */
+.gate-info-body p{margin:0 0 12px;text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto}
+/* kolom sempit (ponsel, layar 1024 px): rata kiri saja, karena Chrome belum bisa memenggal kata bahasa Indonesia dan jarak antarkata jadi lebar */
+@container (max-width:380px){.gate-info-body p{text-align:left}}
 .gate-info-group+.gate-info-group{margin-top:18px}
 .gate-info-group h2{margin:0 0 8px;font-size:15px;font-weight:800;color:#fff}
 .gate-info-body{container-type:inline-size}
