@@ -8,7 +8,7 @@ import { Spinner } from "./ui.jsx";
 
 const ACCEPT = ".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv";
 
-export function ExportButton({ path, query, filename, label = "Ekspor" }) {
+export function ExportButton({ path, query, filename, label = "Ekspor", title = "Unduh data sesuai filter & pencarian saat ini" }) {
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
@@ -17,7 +17,7 @@ export function ExportButton({ path, query, filename, label = "Ekspor" }) {
     finally { setBusy(false); }
   };
   return (
-    <button type="button" className="btn" onClick={run} disabled={busy} title="Unduh data sesuai filter & pencarian saat ini">
+    <button type="button" className="btn" onClick={run} disabled={busy} title={title}>
       {busy ? <Spinner /> : <Icon name="download" size={16} />}<span className="btn-txt">{label}</span>
     </button>
   );

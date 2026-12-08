@@ -38,6 +38,8 @@ const MESSAGES = {
   "New password cannot be the same with the old password.": "Password baru tidak boleh sama dengan password lama.",
   "Please restart the process.": "Sesi masuk dengan Akun ITB berakhir. Silakan ulangi masuk dengan Akun ITB.",
   "Human resource member already exists.": "Nama ini sudah ada di daftar SDM untuk peran tersebut.",
+  "Human resource member already exists as another spelling.": "Nama ini tercatat sebagai ejaan lain dari nama yang sudah ada. Gunakan nama itu.",
+  "The SDM sheet has no \"Nama\" column.": "File ini tidak punya kolom \"Nama\". Pakai file hasil Ekspor Excel dari halaman SDM.",
   "Human resource member not found.": "Nama SDM tidak ditemukan (mungkin sudah dihapus). Muat ulang halaman.",
   "Human resource member is still linked to activities.": "Nama ini masih terlibat di kegiatan. Gabungkan ke nama lain untuk menghapusnya.",
   "Human resource member position does not match.": "Nama SDM tidak sesuai dengan perannya. Muat ulang halaman lalu pilih lagi.",

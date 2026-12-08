@@ -1,13 +1,14 @@
 // Daftar nama SDM bersama semua program (GET /human-resources/members):
 // pemilih nama di form kegiatan + tabel kelola di halaman SDM.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SDM_POSITIONS, SDM_UNITS } from "../config.js";
-import { api, errorText } from "../lib/api.js";
+import { api, errorText, upload } from "../lib/api.js";
 import { byLabel, canEditHumanResources, fmtDate, fmtNum, programLabel, PROGRAMS_AZ, splitPeople } from "../lib/format.js";
 import { useAuthStore } from "../stores/auth.js";
 import { invalidate, useApi } from "../stores/data.js";
 import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
+import { ExportButton } from "./ImportExport.jsx";
 import { Bar, CheckGridSkeleton, EmptyState, ErrorNote, SearchInput, Sheet, Spinner, TableSkeleton, usePending } from "./ui.jsx";
 
 const ALL = "Semua";
@@ -140,7 +141,7 @@ export function HumanResourcesTable() {
   const rows = members.filter((m) => (position === ALL || sdmKey(m.position) === sdmKey(position))
     && (program === ALL || (program === UNUSED ? !m.activityCount : m.programs?.includes(program)))
     && (unit === ALL || (unit === NO_UNIT ? !m.affiliation : m.affiliation === unit))
-    && (!q || sdmKey(m.name).includes(sdmKey(q))));
+    && (!q || [m.name, ...(m.aliases || [])].some((n) => sdmKey(n).includes(sdmKey(q)))));
   // kegiatan tempat nama terlibat, ikut filter program
   const usedIn = (m) => (m.activities || []).filter((a) => program === ALL || a.program === program);
 
@@ -201,6 +202,9 @@ export function HumanResourcesTable() {
         </div>
         {canEdit && (
           <div className="tbl-actions">
+            <ExportButton path="/human-resources/members/export" filename="data_sdm.xlsx" label="Ekspor Excel"
+              title="Unduh semua nama SDM untuk dirapikan di Excel (ubah nama, unit, gabungkan, hapus, ejaan lain)" />
+            <SheetImportButton />
             <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} /><span className="btn-txt">Tambah nama</span></button>
           </div>
         )}
@@ -260,6 +264,11 @@ export function HumanResourcesTable() {
                           onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                           onKeyDown={(e) => { if (e.key === "Enter") rename(); if (e.key === "Escape") setEditing(null); }} />
                       ) : m.name}
+                      {m.aliases?.length > 0 && editing?.id !== m.id && (
+                        <div className="sdm-alias" title="Ejaan lain: impor kegiatan yang memakai ejaan ini otomatis tertaut ke nama ini">
+                          Ejaan lain: {m.aliases.join("; ")}
+                        </div>
+                      )}
                     </td>
                     <td>{m.position}</td>
                     <td>{canEdit ? (
@@ -432,6 +441,147 @@ function MergeSheet({ member, members, onClose }) {
               {options.map((m) => <option key={m.id} value={m.id}>{m.name}{m.activityCount ? ` (${m.activityCount} kegiatan)` : ""}</option>)}
             </select>
           </label>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+// Impor Excel SDM: file dicek dulu (dryRun) dan perubahannya ditampilkan; baru disimpan setelah "Terapkan".
+function SheetImportButton() {
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [check, setCheck] = useState(null);   // { file, data }
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+
+  const pick = async (file) => {
+    setBusy(true);
+    try {
+      const out = await upload("/human-resources/members/import", file, "file", { dryRun: "true" });
+      setErr("");
+      setCheck({ file, data: out.data });
+    } catch (e) { toast(errorText(e), "err"); }
+    finally { setBusy(false); if (ref.current) ref.current.value = ""; }
+  };
+
+  const apply = async () => {
+    setSaving(true); setErr("");
+    try {
+      const out = await upload("/human-resources/members/import", check.file, "file", { dryRun: "false" });
+      if (!out.data?.applied) {   // data berubah sejak dicek: tampilkan hasil cek terbaru
+        setCheck({ ...check, data: out.data });
+        setErr("Data berubah sejak file dicek. Periksa lagi daftar di bawah.");
+        return;
+      }
+      toast(`${fmtNum(out.data.changes.length)} perubahan SDM disimpan.`);
+      refreshMembers();
+      setCheck(null);
+    } catch (e) { setErr(errorText(e)); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => ref.current?.click()} disabled={busy}
+        title="Unggah file hasil Ekspor Excel yang sudah dirapikan; perubahan ditampilkan dulu sebelum disimpan">
+        {busy ? <Spinner /> : <Icon name="upload" size={16} />}<span className="btn-txt">{busy ? "Memeriksa…" : "Impor Excel"}</span>
+      </button>
+      <input ref={ref} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden
+        onChange={(e) => e.target.files[0] && pick(e.target.files[0])} />
+      <ImportPreviewSheet check={check} saving={saving} err={err} onApply={apply} onClose={() => !saving && setCheck(null)} />
+    </>
+  );
+}
+
+const CHANGE = {
+  add: ["Tambah", "ok"],
+  rename: ["Ubah nama", ""],
+  unit: ["Unit", ""],
+  alias: ["Ejaan lain", "idle"],
+  merge: ["Gabung", "warn"],
+  delete: ["Hapus", "crit"],
+};
+const SHOW = 300;
+
+function changeDetail(c) {
+  const dash = (v) => v || "–";
+  switch (c.type) {
+    case "add": return [c.position, c.to].filter(Boolean).join(" · ");
+    case "rename": return <>{c.from} <span className="muted">→</span> <b>{c.to}</b></>;
+    case "unit": return <>{dash(c.from)} <span className="muted">→</span> <b>{dash(c.to)}</b></>;
+    case "alias": return c.to ? c.to : <span className="muted">dikosongkan</span>;
+    case "merge": return <>ke <b>{c.to}</b>{c.from && <span className="muted"> · {c.from} pindah</span>}</>;
+    case "delete": return <span className="muted">belum dipakai di kegiatan</span>;
+    default: return "";
+  }
+}
+
+function ImportPreviewSheet({ check, saving, err, onApply, onClose }) {
+  const d = check?.data;
+  const changes = d?.changes || [];
+  const errors = d?.errors || [];
+  const warnings = d?.warnings || [];
+  const s = d?.summary || {};
+  const counts = [
+    [s.added, "nama baru"], [s.renamed, "ganti nama"], [s.unitChanged, "unit diubah"],
+    [s.aliasChanged, "ejaan lain diubah"], [s.merged, "digabung"], [s.deleted, "dihapus"],
+  ].filter(([n]) => n > 0);
+  const issues = (list, tone) => list.length > 0 && (
+    <ul className={"dup-list sdm-issues " + tone}>
+      {list.map((x, i) => <li key={i}><b>{x.row ? `Baris ${x.row}` : "File"}</b><small>{x.message}</small></li>)}
+    </ul>
+  );
+
+  return (
+    <Sheet open={!!check} onClose={onClose} wide title="Pratinjau impor SDM"
+      sub={check && `${check.file.name} · ${fmtNum(d?.rowCount || 0)} baris dibaca`}
+      footer={(
+        <>
+          {err && <div className="foot-err" role="alert"><Icon name="alert" size={16} />{err}</div>}
+          <span className="grow" />
+          <button type="button" className="btn" onClick={onClose} disabled={saving}>{changes.length && !errors.length ? "Batal" : "Tutup"}</button>
+          {changes.length > 0 && (
+            <button type="button" className="btn btn-primary" onClick={onApply} disabled={saving || errors.length > 0}
+              title={errors.length ? "Perbaiki dulu baris yang bermasalah di Excel, lalu impor ulang" : undefined}>
+              {saving && <Spinner />}Terapkan {fmtNum(changes.length)} perubahan
+            </button>
+          )}
+        </>
+      )}>
+      {d && (
+        <div className="form">
+          {errors.length > 0 ? (
+            <div className="note err"><Icon name="alert" size={18} />
+              {fmtNum(errors.length)} baris perlu diperbaiki di Excel. Belum ada yang disimpan; impor ulang setelah diperbaiki.</div>
+          ) : changes.length === 0 ? (
+            <div className="note ok"><Icon name="check" size={18} />Tidak ada perubahan: isi file sama dengan data di dashboard.</div>
+          ) : (
+            <div className="note"><Icon name="info" size={18} />
+              Belum ada yang disimpan. Periksa daftar di bawah, lalu klik Terapkan. Nama yang tidak ada di file tidak diubah.</div>
+          )}
+          {counts.length > 0 && (
+            <div className="sdm-counts">{counts.map(([n, t]) => <span key={t} className="pill idle">{fmtNum(n)} {t}</span>)}</div>
+          )}
+          {errors.length > 0 && <><h4 className="sdm-sec">Perlu diperbaiki</h4>{issues(errors, "err")}</>}
+          {warnings.length > 0 && <><h4 className="sdm-sec">Catatan</h4>{issues(warnings, "warn")}</>}
+          {changes.length > 0 && (
+            <>
+              <h4 className="sdm-sec">Perubahan</h4>
+              <table className="mini-tbl">
+                <thead><tr><th>Baris</th><th>Jenis</th><th>Nama</th><th>Rincian</th></tr></thead>
+                <tbody>{changes.slice(0, SHOW).map((c, i) => (
+                  <tr key={i}>
+                    <td className="muted">{c.row}</td>
+                    <td><span className={"pill " + CHANGE[c.type][1]}>{CHANGE[c.type][0]}</span></td>
+                    <td>{c.name}<div className="muted small">{c.type !== "add" && c.position}</div></td>
+                    <td>{changeDetail(c)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {changes.length > SHOW && <p className="muted small">dan {fmtNum(changes.length - SHOW)} perubahan lainnya.</p>}
+            </>
+          )}
         </div>
       )}
     </Sheet>
