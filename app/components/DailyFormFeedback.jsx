@@ -51,10 +51,11 @@ export function DailyFormFeedback({ form }) {
         {cur && <div className="asp-total"><span>Rata-rata {cur.day} · {aspects.length} aspek</span><b>{num2(cur.averageScore)}</b></div>}
       </section>
 
-      <div className="grid daily-grid">
+      <div className="grid g-2">
+        <SpeakerByDay form={form} />
         <TrendCard form={form} />
-        <DayTable form={form} />
       </div>
+      <DayTable form={form} />
 
       <Comments form={form} day={day} />
     </>
@@ -83,6 +84,57 @@ function AspectRows({ aspects, scale }) {
         );
       })}
     </ul>
+  );
+}
+
+// nilai angka di atas tiap batang
+const barValues = {
+  id: "barValues",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    ctx.save();
+    ctx.font = "700 12px system-ui, sans-serif";
+    ctx.fillStyle = "#1A2233";
+    ctx.textAlign = "center";
+    chart.getDatasetMeta(0).data.forEach((bar, i) => {
+      const v = chart.data.datasets[0].data[i];
+      if (v != null) ctx.fillText(num2(v), bar.x, bar.y - 6);
+    });
+    ctx.restore();
+  },
+};
+
+// diagram batang penilaian narasumber per hari, sumbu 0 sampai nilai maksimal skala (4)
+function SpeakerByDay({ form }) {
+  const key = form.aspects.find((a) => a.key === "narasumber")?.key;
+  const rows = form.days.map((d) => ({ d, a: d.aspects.find((x) => x.key === key) }));
+  const config = useMemo(() => ({
+    type: "bar",
+    data: {
+      labels: rows.map(({ d }) => (d.date ? [d.day, shortDate(d.date)] : d.day)),
+      datasets: [{
+        label: "Kejelasan narasumber",
+        data: rows.map(({ a }) => a?.averageScore ?? null),
+        backgroundColor: rows.map(({ a }) => (a?.averageScore != null && a.averageScore === Math.max(...rows.map((r) => r.a?.averageScore ?? 0)) ? "#204074" : "#3a6db0")),
+        borderRadius: 6, maxBarThickness: 64,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: (c) => `Rata-rata ${num2(c.parsed.y)} dari ${form.scale} · ${fmtNum(rows[c.dataIndex].a?.responseCount || 0)} penilaian` } } },
+      scales: { y: { min: 0, max: form.scale, ticks: { stepSize: 1 } }, x: { grid: { display: false } } },
+    },
+    plugins: [barValues],
+  }), [form]);
+  if (!key) return null;
+  const all = form.aspects.find((a) => a.key === key);
+  return (
+    <section className="card">
+      <div className="card-head"><div><h2 className="card-title">Penilaian narasumber per hari</h2>
+        <div className="card-sub">"{all.question}" · rata-rata 1–{form.scale}, maksimal {form.scale} · semua hari {num2(all.averageScore)}</div></div></div>
+      <ChartCanvas config={config} height={300} />
+    </section>
   );
 }
 
