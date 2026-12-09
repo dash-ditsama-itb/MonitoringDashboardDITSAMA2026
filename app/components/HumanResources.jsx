@@ -500,6 +500,7 @@ const CHANGE = {
   unit: ["Unit", ""],
   alias: ["Ejaan lain", "idle"],
   merge: ["Gabung", "warn"],
+  role: ["Pindah peran", "warn"],
   delete: ["Hapus", "crit"],
 };
 const SHOW = 300;
@@ -513,6 +514,7 @@ function changeDetail(c) {
     case "alias": return c.to ? c.to : <span className="muted">dikosongkan</span>;
     case "merge": return <>ke <b>{c.to}</b>{c.from && <span className="muted"> · {c.from} pindah</span>}</>;
     case "delete": return <span className="muted">belum dipakai di kegiatan</span>;
+    case "role": return <>{c.from} <span className="muted">→</span> <b>{c.to}</b></>;
     default: return "";
   }
 }
@@ -526,6 +528,7 @@ function ImportPreviewSheet({ check, saving, err, onApply, onClose }) {
   const counts = [
     [s.added, "nama baru"], [s.renamed, "ganti nama"], [s.unitChanged, "unit diubah"],
     [s.aliasChanged, "ejaan lain diubah"], [s.merged, "digabung"], [s.deleted, "dihapus"],
+    [s.roleChanged, "pindah peran"],
   ].filter(([n]) => n > 0);
   const issues = (list, tone) => list.length > 0 && (
     <ul className={"dup-list sdm-issues " + tone}>
