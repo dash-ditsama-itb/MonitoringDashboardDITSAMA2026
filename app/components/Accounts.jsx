@@ -144,12 +144,25 @@ function UsersTable() {
         </div>
       )}
 
-      <UserSheet form={form} roles={roles} session={session} onClose={() => setForm(null)} />
+      <UserSheet form={form} roles={roles} session={session} units={unitSuggestions(users)} onClose={() => setForm(null)} />
     </section>
   );
 }
 
-function UserSheet({ form, roles, session, onClose }) {
+// saran unit kerja di form Ubah pengguna: unit yang sudah dipakai akun lain, paling sering dulu
+function unitSuggestions(users) {
+  const groups = new Map();
+  for (const u of users) {
+    const unit = (u.workUnit || "").trim().replace(/\s+/g, " ");
+    if (!unit) continue;
+    const g = groups.get(unit.toLowerCase()) || { unit, n: 0 };
+    g.n += 1;
+    groups.set(unit.toLowerCase(), g);
+  }
+  return [...groups.values()].sort((a, b) => b.n - a.n || a.unit.localeCompare(b.unit, "id")).map((g) => g.unit);
+}
+
+function UserSheet({ form, roles, session, units, onClose }) {
   const user = form?.user;
   const [f, setF] = useState({ name: "", email: "", roleId: NO_ROLE, workUnit: "" });
   const [busy, setBusy] = useState(false);
@@ -212,7 +225,8 @@ function UserSheet({ form, roles, session, onClose }) {
         </label>
         {user && (
           <label className="field"><span className="field-lab">Asal unit kerja</span>
-            <input type="text" placeholder="mis. DITSAMA, FMIPA, atau nama instansi" maxLength={255} {...field("workUnit")} />
+            <input type="text" list="acc-units" placeholder="mis. DITSAMA, FMIPA, atau nama instansi" maxLength={255} {...field("workUnit")} />
+            <datalist id="acc-units">{units.map((u) => <option key={u} value={u} />)}</datalist>
             {form?.approve && <span className="hint">Diisi pengguna saat mendaftar. Pakai untuk menentukan peran yang sesuai.</span>}
           </label>
         )}

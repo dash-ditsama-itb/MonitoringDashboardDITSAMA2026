@@ -16,8 +16,9 @@ const COPY = {
   ssoUnit: ["Lengkapi pendaftaran", "Satu langkah lagi: isi asal unit kerja Anda, lalu Administrator memberi akses ke akun Anda."],
 };
 
-// usulan isian Asal unit kerja (tetap boleh diketik bebas, mis. nama sekolah atau instansi)
-const WORK_UNITS = [
+// saran Asal unit kerja = isian pendaftar sebelumnya (GET /auth/work-units); daftar ini hanya cadangan
+// selama belum ada yang mengisi. Kolomnya tetap boleh diketik bebas.
+const FALLBACK_UNITS = [
   "Direktorat Persiapan Bersama (DITSAMA)", "FMIPA", "SITH", "SF", "FITB", "FTTM", "FTI", "STEI", "FTMD", "FTSL",
   "SAPPK", "FSRD", "SBM", "Unit kerja ITB lain", "Mitra / instansi luar ITB",
 ];
@@ -118,6 +119,18 @@ export function AuthGate() {
   const [mode, setMode] = useState(() => (hasMicrosoftToken() ? "sso" : "login"));
   const [f, setF] = useState({ name: "", email: "", password: "", code: "", unit: "" });
   const [ssoToken, setSsoToken] = useState(null);   // token Akun ITB yang menunggu unit kerja (akun baru)
+  const [units, setUnits] = useState(FALLBACK_UNITS);
+  const needsUnit = mode === "signup" || mode === "ssoUnit";
+
+  // saran unit kerja dimuat sekali saat kolomnya pertama kali tampil
+  const [unitsLoaded, setUnitsLoaded] = useState(false);
+  useEffect(() => {
+    if (!needsUnit || unitsLoaded) return;
+    setUnitsLoaded(true);
+    api("/auth/work-units", { token: null })
+      .then((out) => { if (Array.isArray(out?.data) && out.data.length) setUnits(out.data); })
+      .catch(() => { /* tetap pakai daftar cadangan */ });
+  }, [needsUnit, unitsLoaded]);
   const [msg, setMsg] = useState(notice ? { info: true, text: notice } : null);
   const [busy, setBusy] = useState(false);
 
@@ -213,7 +226,7 @@ export function AuthGate() {
   const unitField = (
     <label className="field"><span className="field-lab">Asal unit kerja</span>
       <input type="text" list="gate-units" autoComplete="organization" placeholder="mis. DITSAMA, FMIPA, atau nama instansi" required maxLength={255} {...field("unit")} />
-      <datalist id="gate-units">{WORK_UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+      <datalist id="gate-units">{units.map((u) => <option key={u} value={u} />)}</datalist>
       <span className="hint">Dipakai Administrator untuk menentukan hak akses Anda.</span>
     </label>
   );
@@ -239,7 +252,7 @@ export function AuthGate() {
           </label>
         )}
 
-        {(mode === "signup" || mode === "ssoUnit") && unitField}
+        {needsUnit && unitField}
 
         {mode !== "ssoUnit" && (
           <label className="field"><span className="field-lab">Email</span>
