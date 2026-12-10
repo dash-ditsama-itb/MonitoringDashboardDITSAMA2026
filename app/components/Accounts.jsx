@@ -49,7 +49,7 @@ function UsersTable() {
   const pendingCount = users.filter((u) => u.status === "pending").length;
   const rows = users
     .filter((u) => (status === ALL || u.status === status)
-      && (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())))
+      && (!q || `${u.name} ${u.email} ${u.workUnit || ""}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
 
   async function remove(u) {
@@ -116,7 +116,8 @@ function UsersTable() {
                   const [label, tone] = STATUS[u.status];
                   return (
                     <tr key={u.id} className={busyId === u.id ? "busy" : ""}>
-                      <td><b>{u.name}</b>{self && <span className="muted"> (Anda)</span>}<div className="row-meta"><span className="trunc">{u.email}</span></div></td>
+                      <td><b>{u.name}</b>{self && <span className="muted"> (Anda)</span>}<div className="row-meta"><span className="trunc">{u.email}</span></div>
+                        <div className="row-meta"><span className="trunc" title="Asal unit kerja">{u.workUnit || <span className="muted">Unit kerja belum diisi</span>}</span></div></td>
                       <td>{u.role ? u.role.name : <span className="muted">Tanpa akses</span>}</td>
                       <td><span className={"pill " + tone}>{label}</span></td>
                       <td className="sm-hide">{[u.hasMicrosoft && "Akun ITB", u.hasPassword && "Email"].filter(Boolean).join(" · ") || <span className="muted">–</span>}</td>
@@ -150,7 +151,7 @@ function UsersTable() {
 
 function UserSheet({ form, roles, session, onClose }) {
   const user = form?.user;
-  const [f, setF] = useState({ name: "", email: "", roleId: NO_ROLE });
+  const [f, setF] = useState({ name: "", email: "", roleId: NO_ROLE, workUnit: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const isSuperAdmin = session.permissions.isSuperAdmin;
@@ -159,7 +160,7 @@ function UserSheet({ form, roles, session, onClose }) {
   const options = roles.filter((r) => !r.isSuperAdmin || isSuperAdmin || r.id === user?.role?.id);
 
   useEffect(() => {
-    if (form) { setF({ name: user?.name || "", email: user?.email || "", roleId: user?.role?.id || NO_ROLE }); setErr(""); }
+    if (form) { setF({ name: user?.name || "", email: user?.email || "", roleId: user?.role?.id || NO_ROLE, workUnit: user?.workUnit || "" }); setErr(""); }
   }, [form]);
 
   const field = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) });
@@ -178,6 +179,7 @@ function UserSheet({ form, roles, session, onClose }) {
         if (f.name.trim() !== user.name) body.name = f.name.trim();
         if (emailEditable && f.email.trim().toLowerCase() !== user.email.toLowerCase()) body.email = f.email.trim();
         if (!self && f.roleId !== (user.role?.id || NO_ROLE)) body.roleId = f.roleId || null;
+        if (f.workUnit.trim() !== (user.workUnit || "")) body.workUnit = f.workUnit.trim() || null;
         if (Object.keys(body).length) await api("/user/" + user.id, { method: "PATCH", body });
         toast(user.status === "pending" && body.roleId ? `Akses diberikan ke ${user.name}. Email pemberitahuan dikirim.`
           : body.roleId === null ? `Akses ${user.name} dicabut.` : "Perubahan pengguna disimpan.");
@@ -208,6 +210,12 @@ function UserSheet({ form, roles, session, onClose }) {
           <input type="email" placeholder="nama@itb.ac.id" readOnly={!emailEditable} {...field("email")} />
           {!emailEditable && <span className="hint">Email tidak bisa diubah setelah pengguna mendaftar.</span>}
         </label>
+        {user && (
+          <label className="field"><span className="field-lab">Asal unit kerja</span>
+            <input type="text" placeholder="mis. DITSAMA, FMIPA, atau nama instansi" maxLength={255} {...field("workUnit")} />
+            {form?.approve && <span className="hint">Diisi pengguna saat mendaftar. Pakai untuk menentukan peran yang sesuai.</span>}
+          </label>
+        )}
         <label className="field"><span className="field-lab">Peran</span>
           <select disabled={self} {...field("roleId")}>
             {user && <option value={NO_ROLE}>Tanpa akses (tidak bisa masuk)</option>}

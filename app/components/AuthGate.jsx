@@ -13,7 +13,20 @@ const COPY = {
   verify: ["Verifikasi email", "Masukkan 6 digit kode yang kami kirim ke email Anda."],
   forgot: ["Lupa password", "Masukkan email akun Anda. Kami kirim kode untuk membuat password baru."],
   reset: ["Buat password baru", "Masukkan kode dari email dan password baru Anda."],
+  ssoUnit: ["Lengkapi pendaftaran", "Satu langkah lagi: isi asal unit kerja Anda, lalu Administrator memberi akses ke akun Anda."],
 };
+
+// usulan isian Asal unit kerja (tetap boleh diketik bebas, mis. nama sekolah atau instansi)
+const WORK_UNITS = [
+  "Direktorat Persiapan Bersama (DITSAMA)", "FMIPA", "SITH", "SF", "FITB", "FTTM", "FTI", "STEI", "FTMD", "FTSL",
+  "SAPPK", "FSRD", "SBM", "Unit kerja ITB lain", "Mitra / instansi luar ITB",
+];
+const UNIT_REQUIRED = "Work unit is required to sign up.";
+
+// unit kerja yang diisi sebelum menekan "Daftar dengan Akun ITB" ikut dikirim saat kembali dari Microsoft
+const SSO_UNIT = "ditsama-sso-unit";
+const rememberSsoUnit = (unit) => { try { unit ? sessionStorage.setItem(SSO_UNIT, unit) : sessionStorage.removeItem(SSO_UNIT); } catch { /* penyimpanan diblokir */ } };
+const takeSsoUnit = () => { try { const u = sessionStorage.getItem(SSO_UNIT); sessionStorage.removeItem(SSO_UNIT); return u || undefined; } catch { return undefined; } };
 
 const hasMicrosoftToken = () => typeof window !== "undefined" && /[#&]microsoft_token=/.test(window.location.hash);
 
@@ -103,7 +116,8 @@ export function AuthGate() {
   const location = useLocation();
   const notice = useAuthStore((s) => s.notice);
   const [mode, setMode] = useState(() => (hasMicrosoftToken() ? "sso" : "login"));
-  const [f, setF] = useState({ name: "", email: "", password: "", code: "" });
+  const [f, setF] = useState({ name: "", email: "", password: "", code: "", unit: "" });
+  const [ssoToken, setSsoToken] = useState(null);   // token Akun ITB yang menunggu unit kerja (akun baru)
   const [msg, setMsg] = useState(notice ? { info: true, text: notice } : null);
   const [busy, setBusy] = useState(false);
 
@@ -124,13 +138,22 @@ export function AuthGate() {
     if (!token && !hash.has("microsoft_error")) return;
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     if (!token) return go("login", { ok: false, text: "Masuk dengan Akun ITB gagal atau dibatalkan. Silakan coba lagi." });
-    run(async () => {
-      const out = await post("/auth/microsoft/login", { token });
-      // tujuan setelah masuk sudah ada di ?next= (dari Gate)
-      forgetSsoReturn();
-      login(out.data.user, out.data.accessToken);
-    }).then((err) => err && go("login", { ok: false, info: isPending(err), text: errorText(err) }));
+    const workUnit = takeSsoUnit();
+    if (workUnit) setF((x) => ({ ...x, unit: workUnit }));
+    run(() => ssoLogin(token, workUnit)).then((err) => {
+      if (!err) return;
+      // akun ITB baru tanpa unit kerja: tanyakan dulu, lalu kirim ulang token yang sama
+      if (err.raw?.message === UNIT_REQUIRED) { setSsoToken(token); return go("ssoUnit"); }
+      go("login", { ok: false, info: isPending(err), text: errorText(err) });
+    });
   }, []);
+
+  async function ssoLogin(token, workUnit) {
+    const out = await post("/auth/microsoft/login", workUnit ? { token, workUnit } : { token });
+    // tujuan setelah masuk sudah ada di ?next= (dari Gate)
+    forgetSsoReturn();
+    login(out.data.user, out.data.accessToken);
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -138,8 +161,10 @@ export function AuthGate() {
       if (mode === "login") {
         const out = await post("/auth/login", { email, password: f.password });
         login(out.data.user, out.data.accessToken);
+      } else if (mode === "ssoUnit") {
+        await ssoLogin(ssoToken, f.unit.trim());
       } else if (mode === "signup") {
-        await post("/auth/register", { name: f.name.trim(), email, password: f.password });
+        await post("/auth/register", { name: f.name.trim(), email, password: f.password, workUnit: f.unit.trim() });
         go("verify", { ok: true, text: `Kode verifikasi terkirim ke ${email}. Cek juga folder spam.` });
       } else if (mode === "verify") {
         const out = await post("/auth/otp/email/verify", { email, code: f.code.trim() });
@@ -155,6 +180,7 @@ export function AuthGate() {
       }
     });
     if (!err) return;
+    if (mode === "ssoUnit") return go("login", { ok: false, info: isPending(err), text: errorText(err) });
     if (mode === "login" && err.raw?.message === "User is not yet verified.") {
       return go("verify", { ok: false, text: "Email Anda belum diverifikasi. Masukkan kode dari email, atau kirim ulang kode." });
     }
@@ -183,7 +209,14 @@ export function AuthGate() {
 
   const [title, sub] = COPY[mode];
   const isEntry = mode === "login" || mode === "signup";
-  const button = { login: "Masuk", signup: "Daftar", verify: "Verifikasi", forgot: "Kirim kode", reset: "Simpan password baru" }[mode];
+  const button = { login: "Masuk", signup: "Daftar", verify: "Verifikasi", forgot: "Kirim kode", reset: "Simpan password baru", ssoUnit: "Selesaikan pendaftaran" }[mode];
+  const unitField = (
+    <label className="field"><span className="field-lab">Asal unit kerja</span>
+      <input type="text" list="gate-units" autoComplete="organization" placeholder="mis. DITSAMA, FMIPA, atau nama instansi" required maxLength={255} {...field("unit")} />
+      <datalist id="gate-units">{WORK_UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+      <span className="hint">Dipakai Administrator untuk menentukan hak akses Anda.</span>
+    </label>
+  );
 
   return (
     <GateShell>
@@ -206,9 +239,13 @@ export function AuthGate() {
           </label>
         )}
 
-        <label className="field"><span className="field-lab">Email</span>
-          <input type="email" autoComplete="email" placeholder="nama@itb.ac.id" required readOnly={mode === "verify" || mode === "reset"} {...field("email")} />
-        </label>
+        {(mode === "signup" || mode === "ssoUnit") && unitField}
+
+        {mode !== "ssoUnit" && (
+          <label className="field"><span className="field-lab">Email</span>
+            <input type="email" autoComplete="email" placeholder="nama@itb.ac.id" required readOnly={mode === "verify" || mode === "reset"} {...field("email")} />
+          </label>
+        )}
 
         {(mode === "verify" || mode === "reset") && (
           <label className="field"><span className="field-lab">Kode verifikasi</span>
@@ -237,7 +274,15 @@ export function AuthGate() {
         {isEntry && (
           <>
             <div className="gate-or"><span>atau</span></div>
-            <a className="btn btn-block" href={`${API_URL}/auth/microsoft`} onClick={() => rememberSsoReturn(nextPath(location.search) || "/")}>
+            <a className="btn btn-block" href={`${API_URL}/auth/microsoft`} onClick={(e) => {
+              // daftar dengan Akun ITB juga wajib mengisi unit kerja dulu
+              if (mode === "signup" && !f.unit.trim()) {
+                e.preventDefault();
+                return setMsg({ ok: false, text: "Isi Asal unit kerja dulu, lalu klik Daftar dengan Akun ITB." });
+              }
+              rememberSsoUnit(mode === "signup" ? f.unit.trim() : "");
+              rememberSsoReturn(nextPath(location.search) || "/");
+            }}>
               <ItbLogo />{mode === "signup" ? "Daftar" : "Masuk"} dengan Akun ITB
             </a>
           </>

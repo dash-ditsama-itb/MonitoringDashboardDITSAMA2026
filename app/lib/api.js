@@ -20,6 +20,7 @@ const MESSAGES = {
   "User not verified.": "Email belum diverifikasi.",
   "User with the provided email already exists.": "Email ini sudah terdaftar. Silakan masuk dengan password atau Akun ITB, atau gunakan Lupa password.",
   "User access is awaiting approval.": PENDING,
+  "Work unit is required to sign up.": "Isi asal unit kerja untuk menyelesaikan pendaftaran.",
   "Unauthorized.": "Sesi Anda berakhir. Silakan masuk lagi.",
   "Role not found.": "Peran tidak ditemukan (mungkin sudah dihapus). Muat ulang halaman.",
   "Role with the provided name already exists.": "Nama peran ini sudah dipakai.",
