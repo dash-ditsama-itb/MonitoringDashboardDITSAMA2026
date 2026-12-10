@@ -141,7 +141,8 @@ export function HumanResourcesTable() {
   const rows = members.filter((m) => (position === ALL || sdmKey(m.position) === sdmKey(position))
     && (program === ALL || (program === UNUSED ? !m.activityCount : m.programs?.includes(program)))
     && (unit === ALL || (unit === NO_UNIT ? !m.affiliation : m.affiliation === unit))
-    && (!q || [m.name, ...(m.aliases || [])].some((n) => sdmKey(n).includes(sdmKey(q)))));
+    && (!q || [m.name, ...(m.aliases || [])].some((n) => sdmKey(n).includes(sdmKey(q)))))
+    .sort(byLabel((m) => m.name));   // A-Z menurut nama (backend mengurutkan per peran dulu)
   // kegiatan tempat nama terlibat, ikut filter program
   const usedIn = (m) => (m.activities || []).filter((a) => program === ALL || a.program === program);
 
@@ -401,7 +402,7 @@ function MergeSheet({ member, members, onClose }) {
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const options = member ? members.filter((m) => m.id !== member.id && sdmKey(m.position) === sdmKey(member.position)) : [];
+  const options = member ? members.filter((m) => m.id !== member.id && sdmKey(m.position) === sdmKey(member.position)).sort(byLabel((m) => m.name)) : [];
   const targetMember = options.find((m) => m.id === target);
 
   useEffect(() => { setTarget(""); setErr(""); }, [member]);
