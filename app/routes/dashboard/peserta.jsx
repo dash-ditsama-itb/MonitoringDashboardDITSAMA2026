@@ -7,6 +7,7 @@ import {
   Sheet, Spinner, TableSkeleton, usePending,
 } from "../../components/ui.jsx";
 import { RekapPeserta } from "../../components/RekapPeserta.jsx";
+import { CapaianPeserta } from "../../components/CapaianPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
 import { byLabel, fmtNum, fmtScore, programLabel, withoutAll } from "../../lib/format.js";
 import { useApi } from "../../stores/data.js";
@@ -373,6 +374,9 @@ function PesertaPage() {
       )}
       <Participants query={query} exams={fo?.ujians || []} scope={scope} />
       </>}
+
+      {/* capaian (medali, juara) program yang dibuka; tampil juga untuk program yang belum punya sheet peserta */}
+      <CapaianPeserta program={program === ALL ? undefined : rekapProgramApi(program)} scope={program === ALL ? "semua program" : sheetLabel(program)} />
     </div>
   );
 }
