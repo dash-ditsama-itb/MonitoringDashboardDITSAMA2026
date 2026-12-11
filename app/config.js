@@ -106,6 +106,9 @@ export const ISSUE_LEVELS = [["high", "Tinggi"], ["medium", "Sedang"], ["low", "
 export const SDM_UNITS = ["FMIPA", "SITH", "SF", "FITB", "FTTM", "FTI", "STEI", "FTMD", "FTSL", "SAPPK", "FSRD", "SBM", "Unit kerja ITB lain", "Eksternal"];
 export const SDM_POSITIONS = ["Dosen", "Asisten", "Staff", "Mitra"];
 
+// Spreadsheet Keuangan 2026: sinkron dua arah dengan dashboard (Apps Script di spreadsheet, tiap 5 menit)
+export const FIN_SHEET_URL = "https://docs.google.com/spreadsheets/d/1lkZ3kXKFDaGS2ox1Rlmixk_AZhZex4e9Knn40GY-i0E/edit";
+
 // Jenis PKS -> persen DPKS (dihitung otomatis di backend)
 export const PKS_TYPES = [["Pm", "Pm", 10], ["Pd", "Pd", 20], ["DP", "DP · dana pemerintah", 0]];
 

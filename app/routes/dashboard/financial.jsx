@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { ChartCanvas } from "../../components/ChartCanvas.jsx";
 import { FinanceTable, useFinCatalog } from "../../components/Finance.jsx";
+import { FinanceSheet } from "../../components/FinanceSheet.jsx";
 import { RequireAccess } from "../../components/Access.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { Bar, ErrorNote, Kpi, PageHead, PageSkeleton, Pending, SelectField, YearChecks } from "../../components/ui.jsx";
@@ -117,6 +118,7 @@ function FinancialPage() {
       )}
 
       <FinanceTable filters={filters} ui={ui} update={update} labelYear={year} picker={picker} />
+      <FinanceSheet />
     </div>
   );
 }
