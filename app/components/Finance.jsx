@@ -339,7 +339,8 @@ function FinanceForm({ open, kind, record, defaultProgram, onClose, onDelete }) 
   }
 
   const field = (k) => ({ value: f[k] ?? "", onChange: (e) => setF({ ...f, [k]: e.target.value }) });
-  // Penambahan PKS mengikuti jenis PKS Awal periodenya; pajak hanya mengurangi dasar DPKS, dana bersih = nilai − DPKS
+  // Penambahan PKS mengikuti jenis PKS Awal periodenya; saldo setelah pajak = nilai − pajak,
+  // DPKS = persen × saldo setelah pajak, saldo awal = saldo setelah pajak − DPKS
   const inheritedType = ready && isPksForm && !isAwal && period?.hasInitialPks ? period.pksType : null;
   const pksType = inheritedType || f.pksType;
   const persen = PKS_TYPES.find(([v]) => v === pksType)?.[2] ?? 0;
@@ -510,9 +511,9 @@ function FinanceForm({ open, kind, record, defaultProgram, onClose, onDelete }) 
         </label>
       )}
       <div className="calc span-2">
-        {tax > 0 && <><span>Dasar DPKS (setelah pajak)</span><b>{fmtRupiah(afterTax)}</b></>}
-        <span>DPKS {persen}%</span><b>{fmtRupiah(dpks)}</b>
-        <span>{isAwal || !ready ? "Dana bersih" : "Tambahan bersih"}</span><b>{fmtRupiah(value - dpks)}</b>
+        {tax > 0 && <><span>Saldo setelah pajak</span><b>{fmtRupiah(afterTax)}</b></>}
+        <span>DPKS {persen}%{tax > 0 ? " dari saldo setelah pajak" : ""}</span><b>{fmtRupiah(dpks)}</b>
+        <span>{isAwal || !ready ? "Saldo awal (setelah pajak dan DPKS)" : "Tambahan saldo (setelah pajak dan DPKS)"}</span><b>{fmtRupiah(afterTax - dpks)}</b>
       </div>
       <label className="field span-2"><span className="field-lab">Keterangan</span>
         <input type="text" placeholder="opsional, mis. PKS Awal SIAP ITB" {...field("text")} />
@@ -539,7 +540,7 @@ function FinanceForm({ open, kind, record, defaultProgram, onClose, onDelete }) 
   const title = (isEdit ? "Ubah " : "Tambah ") + (isPksForm ? (isEdit ? finTypeLabel(record.type) : "PKS") : "pengajuan");
   return (
     <Sheet open={open} onClose={onClose} title={title}
-      sub={isPksForm ? "Nilai PKS menambah dana program; DPKS dipotong, dihitung dari nilai setelah pajak." : "Setiap pengajuan mengurangi saldo periode program."}
+      sub={isPksForm ? "Nilai PKS menambah dana program setelah dipotong pajak dan DPKS; DPKS dihitung dari nilai setelah pajak." : "Setiap pengajuan mengurangi saldo periode program."}
       footer={(
         <>
           {err && <div className="foot-err" role="alert"><Icon name="alert" size={16} />{err}</div>}
