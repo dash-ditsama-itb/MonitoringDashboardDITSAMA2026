@@ -181,7 +181,7 @@ export function ActivityForm({ open, activity, defaultProgram, initialMode, onCl
         if (f.isDone) await api("/activity/" + out.data.activityId, { method: "PATCH", body: { isDone: true } });
         toast(`"${f.name.trim()}" ditambahkan.`);
       }
-      invalidate("/activities", "/dashboard");
+      invalidate("/activities", "/dashboard", "/activity-logs");
       if (again) setF((cur) => ({ ...formFrom(null, session, cur.program), mode: cur.mode, pic: cur.pic }));
       else onClose();
     } catch (e) {

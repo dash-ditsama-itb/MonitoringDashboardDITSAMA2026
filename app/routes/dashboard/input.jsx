@@ -1,5 +1,6 @@
 import { RequireAccess } from "../../components/Access.jsx";
 import { ActivitiesTable } from "../../components/Activities.jsx";
+import { ActivityLog } from "../../components/ActivityLog.jsx";
 import { Bar, ErrorNote, Kpi, PageHead, SkeletonCard } from "../../components/ui.jsx";
 import { ALL_PERIODS, editablePrograms, fmtNum, pct, progColor, PROGRAMS_AZ } from "../../lib/format.js";
 import { useAuthStore } from "../../stores/auth.js";
@@ -23,6 +24,7 @@ function InputPage() {
       <PageHead title="Data Kegiatan" sub={sub} />
       <Recap />
       <ActivitiesTable title="Semua kegiatan" />
+      <ActivityLog />
     </div>
   );
 }

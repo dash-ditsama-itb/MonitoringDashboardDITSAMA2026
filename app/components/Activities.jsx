@@ -22,7 +22,7 @@ const SORTS = [
   ["achievementValue:desc", "Nilai capaian tertinggi"], ["feedback:desc", "Umpan balik tertinggi"],
 ];
 
-export const refreshActivities = () => invalidate("/activities", "/dashboard");
+export const refreshActivities = () => invalidate("/activities", "/dashboard", "/activity-logs");
 
 // tindakan per kegiatan (dipakai tabel, kartu, panel rincian, dan dashboard program)
 export function useActivityActions() {
