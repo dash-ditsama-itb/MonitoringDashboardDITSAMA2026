@@ -417,3 +417,16 @@ export function AddName({ label, placeholder, onAdd, onCancel, className = "" })
     </div>
   );
 }
+
+/** Judul kolom yang bisa diurutkan; sort = "kolom:arah", first = arah saat pertama diklik. */
+export function SortTh({ col, sort, onSort, className, first = "desc", children }) {
+  const [by, dir] = sort.split(":");
+  const on = by === col;
+  return (
+    <th className={className} aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button type="button" className={"th-sort" + (on ? " on" : "")} onClick={() => onSort(col + ":" + (on ? (dir === "desc" ? "asc" : "desc") : first))}>
+        {children}<Icon name={on ? (dir === "asc" ? "arrowUp" : "arrowDown") : "sort"} size={13} />
+      </button>
+    </th>
+  );
+}

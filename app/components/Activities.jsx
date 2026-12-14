@@ -13,7 +13,7 @@ import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
 import { ExportButton, ImportButton, importSummary } from "./ImportExport.jsx";
 import {
-  Bar, EmptyState, ErrorNote, LevelBadge, Pagination, SearchInput, Sheet, Spinner, StatusBadge, TableSkeleton, usePending,
+  Bar, EmptyState, ErrorNote, LevelBadge, Pagination, SearchInput, Sheet, SortTh, Spinner, StatusBadge, TableSkeleton, usePending,
 } from "./ui.jsx";
 
 const SORTS = [
@@ -69,18 +69,6 @@ export function useActivityActions() {
       return ok && run(a.id, () => api("/activity/" + a.id, { method: "DELETE" }), "Kegiatan dihapus.");
     },
   };
-}
-
-function SortTh({ col, sort, onSort, className, children }) {
-  const [by, dir] = sort.split(":");
-  const on = by === col;
-  return (
-    <th className={className} aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" className={"th-sort" + (on ? " on" : "")} onClick={() => onSort(col + ":" + (on && dir === "desc" ? "asc" : "desc"))}>
-        {children}<Icon name={on ? (dir === "asc" ? "arrowUp" : "arrowDown") : "sort"} size={13} />
-      </button>
-    </th>
-  );
 }
 
 function Attendance({ participants, compact }) {

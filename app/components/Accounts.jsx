@@ -8,7 +8,7 @@ import { useAuthStore } from "../stores/auth.js";
 import { invalidate, useApi } from "../stores/data.js";
 import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
-import { EmptyState, ErrorNote, SearchInput, Segmented, Sheet, Spinner, TableSkeleton, usePending } from "./ui.jsx";
+import { EmptyState, ErrorNote, SearchInput, Segmented, Sheet, SortTh, Spinner, TableSkeleton, usePending } from "./ui.jsx";
 
 const ALL = "Semua";
 const STATUS = {
@@ -18,6 +18,30 @@ const STATUS = {
   unverified: ["Belum verifikasi email", "idle"],
 };
 const NO_ROLE = "";
+const DEFAULT_SORT = "pending:desc";   // yang menunggu persetujuan dulu, lalu yang terbaru mendaftar
+const USER_SORTS = [
+  [DEFAULT_SORT, "Menunggu persetujuan dulu"],
+  ["created:desc", "Terbaru mendaftar"], ["created:asc", "Terlama mendaftar"],
+  ["name:asc", "Nama A–Z"], ["name:desc", "Nama Z–A"],
+  ["role:asc", "Peran A–Z"], ["role:desc", "Peran Z–A"],
+  ["status:asc", "Status A–Z"], ["status:desc", "Status Z–A"],
+  ["login:asc", "Masuk dengan A–Z"], ["login:desc", "Masuk dengan Z–A"],
+  ["unit:asc", "Unit kerja A–Z"], ["unit:desc", "Unit kerja Z–A"],
+];
+
+const loginText = (u) => [u.hasMicrosoft && "Akun ITB", u.hasPassword && "Email"].filter(Boolean).join(" · ");
+const SORT_TEXT = { name: (u) => u.name, role: (u) => u.role?.name, status: (u) => STATUS[u.status][0], login: loginText, unit: (u) => u.workUnit };
+
+// isian kosong selalu paling bawah; nilai yang sama diurutkan menurut nama
+function sortUsers(list, sort) {
+  const [by, dir] = sort.split(":");
+  const sign = dir === "asc" ? 1 : -1;
+  const time = (u) => new Date(u.createdAt).getTime();
+  if (by === "pending") return [...list].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || time(b) - time(a));
+  if (by === "created") return [...list].sort((a, b) => sign * (time(a) - time(b)));
+  const text = SORT_TEXT[by];
+  return [...list].sort((a, b) => Number(!text(a)) - Number(!text(b)) || sign * byLabel(text)(a, b) || byLabel(SORT_TEXT.name)(a, b));
+}
 
 const refreshAccounts = () => { invalidate("/users", "/roles"); refreshUser(); };
 
@@ -42,15 +66,21 @@ function UsersTable() {
   const busy = usePending(loading && !!data);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState(ALL);
+  const [roleId, setRoleId] = useState(ALL);
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const [form, setForm] = useState(null);   // { user } | { user: null }
   const [busyId, setBusyId] = useState(null);
 
   const users = data?.data || [];
   const pendingCount = users.filter((u) => u.status === "pending").length;
-  const rows = users
-    .filter((u) => (status === ALL || u.status === status)
-      && (!q || `${u.name} ${u.email} ${u.workUnit || ""}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
+  const roleCount = (id) => users.filter((u) => (u.role?.id ?? NO_ROLE) === id).length;
+  const roleOptions = [...roles].sort(byLabel((r) => r.name));
+  const role = roleId === NO_ROLE || roles.some((r) => r.id === roleId) ? roleId : ALL;   // peran yang dihapus = semua peran
+  const filtered = !!q || status !== ALL || role !== ALL;
+  const rows = sortUsers(users.filter((u) => (status === ALL || u.status === status)
+    && (role === ALL || (u.role?.id ?? NO_ROLE) === role)
+    && (!q || `${u.name} ${u.email} ${u.workUnit || ""}`.toLowerCase().includes(q.toLowerCase()))), sort);
+  const resetFilters = () => { setQ(""); setStatus(ALL); setRoleId(ALL); };
 
   async function remove(u) {
     const pending = u.status === "pending";
@@ -74,7 +104,7 @@ function UsersTable() {
       <div className="tbl-head">
         <div>
           <h2 className="card-title">Pengguna</h2>
-          <div className="card-sub">{data ? `${fmtNum(users.length)} akun` + (pendingCount ? ` · ${pendingCount} menunggu persetujuan` : "") : "Memuat…"}</div>
+          <div className="card-sub">{data ? (filtered ? `${fmtNum(rows.length)} dari ${fmtNum(users.length)} akun` : `${fmtNum(users.length)} akun`) + (pendingCount ? ` · ${pendingCount} menunggu persetujuan` : "") : "Memuat…"}</div>
         </div>
         <div className="tbl-actions">
           <button type="button" className="btn btn-primary" onClick={() => setForm({ user: null })}><Icon name="plus" size={16} /><span className="btn-txt">Tambah pengguna</span></button>
@@ -82,18 +112,27 @@ function UsersTable() {
       </div>
 
       <div className="tbl-toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Cari nama atau email" delay={150} />
+        <SearchInput value={q} onChange={setQ} placeholder="Cari nama, email, atau unit kerja" delay={150} />
+        <select className="tb-select" value={role} onChange={(e) => setRoleId(e.target.value)} aria-label="Filter peran">
+          <option value={ALL}>Semua peran</option>
+          {roleOptions.map((r) => <option key={r.id} value={r.id}>{r.name} ({fmtNum(roleCount(r.id))})</option>)}
+          <option value={NO_ROLE}>Tanpa akses ({fmtNum(roleCount(NO_ROLE))})</option>
+        </select>
         <select className="tb-select" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter status">
           <option value={ALL}>Semua status</option>
           {Object.entries(STATUS).map(([v, [t]]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+        <select className="tb-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Urutkan">
+          {USER_SORTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
       </div>
 
       <ErrorNote error={error} onRetry={() => reload()} />
 
       {!data && loading ? <TableSkeleton rows={5} /> : rows.length === 0 && !error ? (
-        <EmptyState icon={q ? "search" : "users"} title={q ? `Tidak ada akun yang cocok dengan "${q}"` : "Tidak ada akun"}>
-          {q ? "Coba kata kunci lain." : "Akun yang mendaftar atau Anda tambahkan akan muncul di sini."}
+        <EmptyState icon={filtered ? "search" : "users"} title={q ? `Tidak ada akun yang cocok dengan "${q}"` : filtered ? "Tidak ada akun dengan filter ini" : "Tidak ada akun"}
+          action={filtered && <button type="button" className="btn btn-sm" onClick={resetFilters}>Hapus filter</button>}>
+          {!filtered && "Akun yang mendaftar atau Anda tambahkan akan muncul di sini."}
         </EmptyState>
       ) : (
         <div className={"tbl-body" + busy} aria-busy={loading}>
@@ -101,11 +140,11 @@ function UsersTable() {
             <table className="tbl acc-tbl">
               <thead>
                 <tr>
-                  <th>Nama</th>
-                  <th>Peran</th>
-                  <th>Status</th>
-                  <th className="sm-hide">Masuk dengan</th>
-                  <th className="sm-hide">Terdaftar</th>
+                  <SortTh col="name" first="asc" sort={sort} onSort={setSort}>Nama</SortTh>
+                  <SortTh col="role" first="asc" sort={sort} onSort={setSort}>Peran</SortTh>
+                  <SortTh col="status" first="asc" sort={sort} onSort={setSort}>Status</SortTh>
+                  <SortTh col="login" first="asc" sort={sort} onSort={setSort} className="sm-hide">Masuk dengan</SortTh>
+                  <SortTh col="created" sort={sort} onSort={setSort} className="sm-hide">Terdaftar</SortTh>
                   <th className="c-act"><span className="sr-only">Aksi</span></th>
                 </tr>
               </thead>
@@ -120,7 +159,7 @@ function UsersTable() {
                         <div className="row-meta"><span className="trunc" title="Asal unit kerja">{u.workUnit || <span className="muted">Unit kerja belum diisi</span>}</span></div></td>
                       <td>{u.role ? u.role.name : <span className="muted">Tanpa akses</span>}</td>
                       <td><span className={"pill " + tone}>{label}</span></td>
-                      <td className="sm-hide">{[u.hasMicrosoft && "Akun ITB", u.hasPassword && "Email"].filter(Boolean).join(" · ") || <span className="muted">–</span>}</td>
+                      <td className="sm-hide">{loginText(u) || <span className="muted">–</span>}</td>
                       <td className="sm-hide">{fmtDate(u.createdAt)}</td>
                       <td className="c-act">
                         {locked ? <span className="lock" title="Hanya Super Admin yang bisa mengubah akun ini"><Icon name="lock" size={14} /></span> : (
