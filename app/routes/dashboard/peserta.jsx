@@ -8,6 +8,7 @@ import {
 } from "../../components/ui.jsx";
 import { RekapPeserta } from "../../components/RekapPeserta.jsx";
 import { CapaianPeserta } from "../../components/CapaianPeserta.jsx";
+import { SugtPeserta } from "../../components/SugtPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
 import { byLabel, fmtNum, fmtScore, programLabel, withoutAll } from "../../lib/format.js";
 import { useApi } from "../../stores/data.js";
@@ -71,7 +72,7 @@ function KpiRow({ d, scope, all }) {
   const lab = (t) => <>{t}<span className="kpi-prog">{scope}</span></>;
   const items = [
     <Kpi key="tot" label={lab("Total peserta")} icon="users" value={fmtNum(d.kpi.totalParticipants)}
-      hint={all ? `terdata di sheet peserta ${d.filterOptions.programs.length} program; rekap di atas juga memuat program tanpa sheet` : undefined} />,
+      hint={all ? `terdata per nama di ${d.filterOptions.programs.length} program; SUGT (jumlah per sekolah) dan program tanpa sheet tidak ikut dihitung` : undefined} />,
     ...roles.map((r) => <Kpi key={"role-" + r.name} label={lab(r.name)} icon="user" value={fmtNum(r.count)}
       hint={prof.fields.find((f) => f.roles.length === 1 && f.roles[0].name === r.name)?.name} />),
     <Kpi key="prov" label={lab("Provinsi")} value={fmtNum(d.kpi.totalProvinces)} icon="pin" />,
@@ -304,6 +305,9 @@ function PesertaPage() {
   const tabs = sheets.length ? [ALL, ...sortTabs([...sheets, ...emptyTabs])] : [];
   // backend menampilkan semua program bila sheet program tidak ada, jadi datanya tidak ditampilkan
   const noData = emptyTabs.includes(program);
+  // sheet Peserta_SUGT berisi jumlah per sekolah (tanpa nama), jadi datanya dari endpoint sendiri
+  const isSugt = noData && rekapProgramApi(program) === "sugt";
+  const sugt = useApi("/dashboard/peserta/sugt", undefined, { enabled: isSugt });
   // tab tersimpan sudah tidak ada sheetnya -> kembali ke Semua program
   useEffect(() => {
     if (tabs.length && !tabs.includes(program)) openTab(ALL);
@@ -326,7 +330,7 @@ function PesertaPage() {
   return (
     <div className="page">
       <PageHead title="Peserta" sub="Data peserta, nilai, dan sebaran sekolah per program">
-        <RefreshButton reload={dash.reload} />
+        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra)])} />
       </PageHead>
 
       {tabs.length > 0 && <ProgramTabs items={tabs.map((p) => [p, p === ALL ? "Semua program" : sheetLabel(p)])} value={program} onChange={openTab} />}
@@ -334,7 +338,7 @@ function PesertaPage() {
 
       <RekapPeserta highlight={program === ALL ? undefined : rekapProgramApi(program)} highlightLabel={program === ALL ? undefined : sheetLabel(program)} scope="semua program" />
 
-      {noData ? (
+      {isSugt ? <SugtPeserta api={sugt} /> : noData ? (
         <section className="card">
           <EmptyState icon="users" title={`Belum ada data peserta ${sheetLabel(program)}`}>
             Data tampil otomatis setelah sheet peserta {sheetLabel(program)} ditambahkan ke spreadsheet peserta.

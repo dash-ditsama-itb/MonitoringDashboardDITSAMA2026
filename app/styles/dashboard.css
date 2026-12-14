@@ -899,6 +899,7 @@ dialog.confirm.xwide{width:min(760px,calc(100vw - 32px))}
 .asm-legend i,.cat-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:0}
 .asm-tbl th.num{white-space:normal;min-width:84px}
 .asm-tbl tfoot td{border-top:2px solid var(--line);background:var(--subtle);padding-top:9px;padding-bottom:9px}
+.sugt-tbl .th-sort{white-space:nowrap}
 .mini-tbl .mini-total td{font-weight:800;color:var(--navy);border-top:2px solid var(--line)}
 .subj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .subj{display:flex;flex-direction:column;gap:10px;text-align:left;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;cursor:pointer;color:var(--ink);transition:border-color .15s,background .15s}
