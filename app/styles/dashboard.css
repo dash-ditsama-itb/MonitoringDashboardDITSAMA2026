@@ -901,6 +901,13 @@ dialog.confirm.xwide{width:min(760px,calc(100vw - 32px))}
 .asm-tbl tfoot td{border-top:2px solid var(--line);background:var(--subtle);padding-top:9px;padding-bottom:9px}
 .sugt-tbl .th-sort{white-space:nowrap}
 .score-low{color:var(--warn-ink);background:var(--warn-bg);border-radius:6px;padding:2px 6px;margin-right:-6px}
+/* SUGT: kelompok Luring (biru) dan Daring (jingga) */
+.mode-tag{display:inline-block;vertical-align:middle;margin-right:8px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;line-height:1.4;letter-spacing:.02em;background:var(--pale);color:var(--navy);border:1px solid #C9DAF0}
+.mode-tag.daring{background:#FDF0E1;color:#8A4B0B;border-color:#F3CFA3}
+.mode-group{display:flex;flex-direction:column;gap:inherit;border-left:4px solid #3a6db0;padding-left:16px;min-width:0}
+.mode-group.daring{border-left-color:#E08A2E}
+.mode-bar{align-items:center}
+@media (max-width:640px){.mode-group{padding-left:10px;border-left-width:3px}}
 .mini-tbl .mini-total td{font-weight:800;color:var(--navy);border-top:2px solid var(--line)}
 .subj-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .subj{display:flex;flex-direction:column;gap:10px;text-align:left;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px;cursor:pointer;color:var(--ink);transition:border-color .15s,background .15s}

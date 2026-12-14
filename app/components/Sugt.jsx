@@ -79,7 +79,7 @@ export const perjadinRatings = (f) => [
 ];
 
 // rata-rata aspek yang sudah dinilai (skala 1–10); null bila belum ada
-const meanOf = (vals) => {
+export const meanOf = (vals) => {
   const v = vals.filter((x) => x != null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
@@ -174,7 +174,10 @@ function SugtFeedbackCards({ s }) {
   );
 }
 
-/** Tab SUGT di halaman Umpan Balik: umpan balik yang sama dengan dashboard SUGT, diambil dari aplikasi SUGT. */
+/** Label berwarna Luring / Daring, warnanya sama dengan grafik peserta SUGT. */
+export const ModeTag = ({ mode }) => <span className={"mode-tag " + mode}>{mode === "luring" ? "Luring" : "Daring"}</span>;
+
+/** Kelompok Luring di tab SUGT halaman Umpan Balik: umpan balik yang sama dengan dashboard SUGT, dari aplikasi SUGT. */
 export function SugtFeedbackPanel() {
   const { data, error, loading, reload } = useApi("/dashboard/sugt");
   const s = data?.data;
@@ -182,10 +185,10 @@ export function SugtFeedbackPanel() {
     <>
       <div className="sugt-head">
         <div>
-          <h2 className="sugt-title">Umpan balik dari aplikasi SUGT</h2>
+          <h2 className="sugt-title"><ModeTag mode="luring" />Umpan balik kelas luring</h2>
           <div className="card-sub">{s
-            ? <span title={fmtDateTime(s.generatedAt)}>Data diperbarui {fmtRelative(s.generatedAt)}</span>
-            : "Umpan balik peserta dan evaluasi perjalanan dinas dicatat di aplikasi SUGT"}</div>
+            ? <span title={fmtDateTime(s.generatedAt)}>Penilaian peserta dan evaluasi perjalanan dinas kelas tatap muka · dari aplikasi SUGT, diperbarui {fmtRelative(s.generatedAt)}</span>
+            : "Penilaian peserta dan evaluasi perjalanan dinas kelas tatap muka · dari aplikasi SUGT"}</div>
         </div>
         <div className="sugt-actions">
           <RefreshButton reload={reload} className="btn btn-sm" />

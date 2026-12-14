@@ -1,12 +1,14 @@
-// Umpan balik kelas daring SUGT di tab SUGT halaman Umpan Balik (GET /dashboard/sugt/online-feedback).
+// Tab SUGT di halaman Umpan Balik, dikelompokkan Luring (aplikasi SUGT) dan Daring (spreadsheet).
+// Daring: GET /dashboard/sugt/online-feedback.
 // Sheet-nya berisi rata-rata per sekolah (skala 1–10) dan jumlah penilaian (n), bukan jawaban satu per satu, jadi rata-rata
 // gabungan dihitung berbobot n: sekolah dengan penilaian lebih banyak berpengaruh lebih besar.
 import { useState } from "react";
 import { byLabel, fmtNum } from "../lib/format.js";
 import { useApi } from "../stores/data.js";
 import { Icon } from "./Icon.jsx";
+import { meanOf, ModeTag, participantRatings, SugtFeedbackPanel } from "./Sugt.jsx";
 import { clusterText, sum, uniq } from "./SugtPeserta.jsx";
-import { Bar, EmptyState, ErrorNote, Kpi, Pending, RefreshButton, SearchInput, SelectField, SkeletonCard, SortTh } from "./ui.jsx";
+import { Bar, EmptyState, ErrorNote, Kpi, Pending, RefreshButton, SearchInput, Segmented, SelectField, SkeletonCard, SortTh } from "./ui.jsx";
 
 const ALL = "Semua";
 const TOP = 10;
@@ -25,14 +27,57 @@ const overall = (list, aspects) => {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
 
-export function SugtOnlineFeedback() {
+/** Filter Pelaksanaan + kelompok Luring dan Daring. */
+export function SugtFeedbackGroups() {
+  const [mode, setMode] = useState(ALL);
+  return (
+    <>
+      <section className="card filter-bar mode-bar">
+        <span className="field-lab">Pelaksanaan</span>
+        <Segmented label="Pelaksanaan" value={mode} onChange={setMode} options={[[ALL, "Semua"], ["luring", "Luring"], ["daring", "Daring"]]} />
+      </section>
+      {mode === ALL && <ModeSummary />}
+      {mode !== "daring" && <section className="mode-group luring" aria-label="Umpan balik luring"><SugtFeedbackPanel /></section>}
+      {mode !== "luring" && <section className="mode-group daring" aria-label="Umpan balik daring"><SugtOnlineFeedback /></section>}
+    </>
+  );
+}
+
+// rata-rata penilaian peserta luring dan daring berdampingan; evaluasi perjalanan dinas (diisi tim) tidak ikut
+function ModeSummary() {
+  const offline = useApi("/dashboard/sugt").data?.data?.participantFeedback;
+  const online = useApi("/dashboard/sugt/online-feedback").data?.data;
+  const num1 = (v) => (v == null ? "–" : v.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+  const offlineScore = offline ? meanOf(participantRatings(offline).map(([, v]) => v)) : null;
+  const onlineScore = online ? overall(online.schools, online.aspects) : null;
+  const names = (list) => list.map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join(", ");
+  const items = [
+    ["luring", offlineScore, offline && `${fmtNum(offline.responseCount)} formulir`, offline && names(participantRatings(offline).filter(([, v]) => v != null).map(([t]) => t))],
+    ["daring", onlineScore, online && `${fmtNum(sum(online.schools, (s) => s.responses))} penilaian · ${fmtNum(online.schools.length)} sekolah`, online && names(online.aspects)],
+  ];
+  return (
+    <section className="card">
+      <div className="card-head"><div><h2 className="card-title">Penilaian peserta: luring dan daring</h2>
+        <div className="card-sub">Rata-rata skala 1–10 · aspek yang dinilai berbeda, jadi bandingkan sebagai gambaran umum</div></div></div>
+      <ul className="asp">{items.map(([m, score, count, aspects]) => (
+        <li key={m}>
+          <span className="asp-lab"><span><ModeTag mode={m} />{aspects}</span><small>{count || "belum ada data"}</small></span>
+          <Bar value={(score ?? 0) * 10} tone={tone(score)} />
+          <b className={score == null ? "muted" : ""}>{num1(score)}</b>
+        </li>
+      ))}</ul>
+    </section>
+  );
+}
+
+function SugtOnlineFeedback() {
   const { data, error, loading, reload } = useApi("/dashboard/sugt/online-feedback");
   const d = data?.data;
   return (
     <>
       <div className="sugt-head">
         <div>
-          <h2 className="sugt-title">Umpan balik kelas daring</h2>
+          <h2 className="sugt-title"><ModeTag mode="daring" />Umpan balik kelas daring</h2>
           <div className="card-sub">Penilaian peserta kelas daring per sekolah · skala 1–10 · dari spreadsheet</div>
         </div>
         <div className="sugt-actions"><RefreshButton reload={reload} className="btn btn-sm" /></div>
@@ -71,7 +116,7 @@ function Feedback({ aspects, schools }) {
         {(cluster !== ALL || picked !== ALL) && <button type="button" className="btn btn-sm filter-reset" onClick={() => { setCluster(ALL); setProvince(ALL); }}>Reset filter</button>}
       </section>
       <div className="kpi-row six">
-        <Kpi label="Rata-rata daring (1–10)" icon="star" value={num2(total)} tone={tone(total)} hint={`${aspects.length} aspek, berbobot jumlah penilaian`} />
+        <Kpi label="Rata-rata (1–10)" icon="star" value={num2(total)} tone={tone(total)} hint={`${aspects.length} aspek, berbobot jumlah penilaian`} />
         <Kpi label="Penilaian masuk" icon="clipboard" value={fmtNum(sum(rows, (s) => s.responses))} hint="satu peserta bisa menilai beberapa modul" />
         <Kpi label="Sekolah menilai" icon="building" value={fmtNum(rows.length)} />
         <Kpi label="Aspek terendah" icon="alert" value={num2(low?.[1])} hint={low?.[0]} />

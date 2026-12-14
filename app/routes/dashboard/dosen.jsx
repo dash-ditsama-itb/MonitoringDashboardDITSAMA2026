@@ -3,8 +3,8 @@ import { ChartCanvas } from "../../components/ChartCanvas.jsx";
 import { DailyFormFeedback } from "../../components/DailyFormFeedback.jsx";
 import { ACCESS, RequireAccess } from "../../components/Access.jsx";
 import { Icon } from "../../components/Icon.jsx";
-import { SugtOnlineFeedback } from "../../components/SugtOnlineFeedback.jsx";
-import { SugtFeedbackPanel, sugtFeedback, sugtRatedAspects } from "../../components/Sugt.jsx";
+import { SugtFeedbackGroups } from "../../components/SugtOnlineFeedback.jsx";
+import { sugtFeedback, sugtRatedAspects } from "../../components/Sugt.jsx";
 import {
   Bar, EmptyState, ErrorNote, Kpi, PageHead, PageSkeleton, Pending, ProgramAbout, ProgramTabs, RefreshButton, SearchInput, SelectField, Sheet, Spinner,
 } from "../../components/ui.jsx";
@@ -71,9 +71,8 @@ function DosenPage() {
       <ProgramTabs items={tabs.map((t) => [t, t])} value={program} onChange={openTab} />
       <ProgramAbout program={PROGRAMS_AZ.find((p) => p.label === program)} />
 
-      {/* SUGT: umpan balik dari aplikasi SUGT, sama dengan di dashboard SUGT */}
-      {isSugt && <SugtFeedbackPanel />}
-      {isSugt && <SugtOnlineFeedback />}
+      {/* SUGT: kelompok Luring (aplikasi SUGT) dan Daring (spreadsheet) */}
+      {isSugt && <SugtFeedbackGroups />}
 
       {daily ? (
         <Pending busy={loading}>
