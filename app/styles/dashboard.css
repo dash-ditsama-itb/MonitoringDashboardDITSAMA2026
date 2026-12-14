@@ -787,6 +787,7 @@ dialog.confirm.xwide{width:min(760px,calc(100vw - 32px))}
 .perf.rating .perf-lab{grid-column:1 / 3}
 .perf.rating li .meter{grid-column:1}
 .perf.rating .perf-val{grid-column:2}
+.perf.rating.share li{grid-template-columns:minmax(0,1fr) 56px}
 .stat-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:18px}
 .stat-row>div{background:var(--subtle);padding:10px 14px;display:flex;flex-direction:column}
 .stat-row span{display:flex;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted)}

@@ -207,7 +207,7 @@ export function SugtPeserta({ api }) {
 }
 
 // nama kluster panjang dipecah supaya label grafik tidak menghabiskan lebar kartu
-function wrap(name, max = 20) {
+export function wrap(name, max = 20) {
   return name.split(" ").reduce((lines, word) => {
     const last = lines[lines.length - 1];
     if (last && (last + " " + word).length <= max) lines[lines.length - 1] = last + " " + word; else lines.push(word);
