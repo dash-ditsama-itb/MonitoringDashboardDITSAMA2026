@@ -2,6 +2,7 @@
 // di tab baru, sampai token kedaluwarsa (default backend 7 hari) atau pengguna keluar.
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { autoLoginAfterLogin, autoLoginAfterSignOut } from "../lib/autoLogin.js";
 import { useDataStore } from "./data.js";
 
 const STORAGE_KEY = "ditsama-session";
@@ -26,6 +27,7 @@ export const useAuthStore = create(persist((set) => ({
 
   login: (user, token) => {
     useDataStore.getState().reset();
+    autoLoginAfterLogin(user);
     set({ session: { ...user, token }, notice: "", signedOut: false });
   },
   setUser: (user) => set((s) => ({ session: s.session && { ...s.session, ...user } })),
@@ -35,6 +37,7 @@ export const useAuthStore = create(persist((set) => ({
     useDataStore.getState().reset();
   },
   signOut: () => {
+    autoLoginAfterSignOut();
     set({ session: null, notice: "", signedOut: true });
     useDataStore.getState().reset();
   },

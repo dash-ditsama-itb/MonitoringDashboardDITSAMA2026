@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { API_URL } from "../config.js";
 import { api, errorText } from "../lib/api.js";
+import { takeAutoLogin } from "../lib/autoLogin.js";
 import { useAuthStore } from "../stores/auth.js";
 import { GateInfo } from "./GateInfo.jsx";
 import { Icon } from "./Icon.jsx";
@@ -45,7 +46,7 @@ const forgetSsoReturn = () => { try { sessionStorage.removeItem(SSO_RETURN); } c
 /** Alamat halaman masuk untuk Gate: ?next= = halaman ini (atau tujuan Akun ITB); fragmen URL ikut dibawa untuk diproses di sana. */
 export function loginTarget(location) {
   let next = location.pathname + location.search;
-  if (/[#&]microsoft_(token|error)=/.test(location.hash)) {
+  if (/[#&]microsoft_(token|error|auto)=/.test(location.hash)) {
     try { next = sessionStorage.getItem(SSO_RETURN) || next; } catch { /* penyimpanan diblokir */ }
   }
   return { pathname: "/", search: next === "/" ? "" : "?next=" + encodeURIComponent(next), hash: location.hash };
@@ -131,12 +132,22 @@ export function AuthGate() {
   };
   const post = (path, body) => api(path, { method: "POST", body, token: null });
 
-  // kembali dari Microsoft: backend menaruh token sementara di fragmen URL (#microsoft_token / #microsoft_error)
+  // masuk otomatis peran Pimpinan (lihat lib/autoLogin.js); bila tidak bisa, kembali ke sini dengan #microsoft_auto=none
+  useEffect(() => {
+    if (!takeAutoLogin()) return;
+    setMode("auto");
+    rememberSsoUnit("");
+    rememberSsoReturn(nextPath(location.search) || "/");
+    window.location.replace(`${API_URL}/auth/microsoft?auto=1`);
+  }, []);
+
+  // kembali dari Microsoft: backend menaruh token sementara di fragmen URL (#microsoft_token / #microsoft_error / #microsoft_auto)
   useEffect(() => {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     const token = hash.get("microsoft_token");
-    if (!token && !hash.has("microsoft_error")) return;
+    if (!token && !hash.has("microsoft_error") && !hash.has("microsoft_auto")) return;
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    if (hash.has("microsoft_auto")) return;
     if (!token) return go("login", { ok: false, text: "Masuk dengan Akun ITB gagal atau dibatalkan. Silakan coba lagi." });
     const workUnit = takeSsoUnit();
     if (workUnit) setF((x) => ({ ...x, unit: workUnit }));
@@ -202,6 +213,20 @@ export function AuthGate() {
         <div className="gate-form" role="status">
           <Brand />
           <p className="gate-busy"><Spinner />Memproses masuk dengan Akun ITB…</p>
+        </div>
+      </GateShell>
+    );
+  }
+
+  if (mode === "auto") {
+    return (
+      <GateShell>
+        <div className="gate-form" role="status">
+          <Brand />
+          <p className="gate-busy"><Spinner />Memeriksa Akun ITB…</p>
+          <div className="gate-links">
+            <button type="button" className="link-btn" onClick={() => { window.stop(); go("login"); }}>Masuk dengan cara lain</button>
+          </div>
         </div>
       </GateShell>
     );
