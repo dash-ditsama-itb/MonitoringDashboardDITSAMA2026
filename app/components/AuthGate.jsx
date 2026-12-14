@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { API_URL } from "../config.js";
 import { api, errorText } from "../lib/api.js";
-import { takeAutoLogin } from "../lib/autoLogin.js";
+import { embedKind, takeAutoLogin } from "../lib/autoLogin.js";
+import { openSsoPopup } from "../lib/ssoPopup.js";
 import { useAuthStore } from "../stores/auth.js";
 import { GateInfo } from "./GateInfo.jsx";
 import { Icon } from "./Icon.jsx";
@@ -134,19 +135,27 @@ export function AuthGate() {
 
   // masuk otomatis peran Pimpinan (lihat lib/autoLogin.js); bila tidak bisa, kembali ke sini dengan #microsoft_auto=none
   useEffect(() => {
-    if (!takeAutoLogin()) return;
+    const query = takeAutoLogin();
+    if (!query) return;
     setMode("auto");
     rememberSsoUnit("");
     rememberSsoReturn(nextPath(location.search) || "/");
-    window.location.replace(`${API_URL}/auth/microsoft?auto=1`);
+    window.location.replace(`${API_URL}/auth/microsoft${query}`);
   }, []);
 
   // kembali dari Microsoft: backend menaruh token sementara di fragmen URL (#microsoft_token / #microsoft_error / #microsoft_auto)
   useEffect(() => {
-    const hash = new URLSearchParams(window.location.hash.slice(1));
-    const token = hash.get("microsoft_token");
-    if (!token && !hash.has("microsoft_error") && !hash.has("microsoft_auto")) return;
+    const hash = window.location.hash;
+    if (!/[#&]microsoft_(token|error|auto)=/.test(hash)) return;
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    // situs lain tidak boleh memasukkan orang ke dashboard di dalam iframe-nya
+    if (embedKind() === "other") return go("login");
+    fromMicrosoft(hash);
+  }, []);
+
+  function fromMicrosoft(fragment) {
+    const hash = new URLSearchParams(fragment.slice(1));
+    const token = hash.get("microsoft_token");
     if (hash.has("microsoft_auto")) return;
     if (!token) return go("login", { ok: false, text: "Masuk dengan Akun ITB gagal atau dibatalkan. Silakan coba lagi." });
     const workUnit = takeSsoUnit();
@@ -157,7 +166,19 @@ export function AuthGate() {
       if (err.raw?.message === UNIT_REQUIRED) { setSsoToken(token); return go("ssoUnit"); }
       go("login", { ok: false, info: isPending(err), text: errorText(err) });
     });
-  }, []);
+  }
+
+  // tombol Akun ITB di dalam iframe: lewat jendela kecil (lihat lib/ssoPopup.js)
+  const stopPopup = useRef(null);
+  useEffect(() => () => stopPopup.current?.(), []);
+  function ssoInPopup(e) {
+    e.preventDefault();
+    stopPopup.current?.();
+    stopPopup.current = openSsoPopup(`${API_URL}/auth/microsoft`, (hash) => { setMode("sso"); fromMicrosoft(hash); });
+    setMsg(stopPopup.current
+      ? { info: true, text: "Lanjutkan di jendela Akun ITB yang terbuka." }
+      : { ok: false, text: "Jendela Akun ITB diblokir browser. Izinkan pop-up untuk situs ini, lalu coba lagi." });
+  }
 
   async function ssoLogin(token, workUnit) {
     const out = await post("/auth/microsoft/login", workUnit ? { token, workUnit } : { token });
@@ -234,6 +255,7 @@ export function AuthGate() {
 
   const [title, sub] = COPY[mode];
   const isEntry = mode === "login" || mode === "signup";
+  const embed = embedKind();
   const button = { login: "Masuk", signup: "Daftar", verify: "Verifikasi", forgot: "Kirim kode", reset: "Simpan password baru", ssoUnit: "Selesaikan pendaftaran" }[mode];
   const unitField = (
     <label className="field"><span className="field-lab">Asal unit kerja</span>
@@ -299,7 +321,7 @@ export function AuthGate() {
         {isEntry && (
           <>
             <div className="gate-or"><span>atau</span></div>
-            <a className="btn btn-block" href={`${API_URL}/auth/microsoft`} onClick={(e) => {
+            <a className="btn btn-block" href={`${API_URL}/auth/microsoft`} {...(embed === "other" ? { target: "_blank", rel: "noreferrer" } : {})} onClick={(e) => {
               // daftar dengan Akun ITB juga wajib mengisi unit kerja dulu
               if (mode === "signup" && !f.unit.trim()) {
                 e.preventDefault();
@@ -307,6 +329,7 @@ export function AuthGate() {
               }
               rememberSsoUnit(mode === "signup" ? f.unit.trim() : "");
               rememberSsoReturn(nextPath(location.search) || "/");
+              if (embed === "trusted") ssoInPopup(e);
             }}>
               <ItbLogo />{mode === "signup" ? "Daftar" : "Masuk"} dengan Akun ITB
             </a>

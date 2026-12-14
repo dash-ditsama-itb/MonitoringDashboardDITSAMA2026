@@ -161,3 +161,6 @@ export const ORG = {
       ] },
   ],
 };
+
+// situs yang boleh menampilkan dashboard di dalam iframe dengan masuk otomatis (aplikasi eksekutif ITB)
+export const EMBED_PARENTS = (import.meta.env.VITE_EMBED_PARENTS || "https://perspekta.itb.ac.id").split(",");

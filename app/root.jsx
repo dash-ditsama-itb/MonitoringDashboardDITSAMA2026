@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -6,6 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { handOffSso } from "./lib/ssoPopup.js";
 
 export function Layout({ children }) {
   return (
@@ -26,6 +28,10 @@ export function Layout({ children }) {
 }
 
 export default function App() {
+  // jendela login Akun ITB yang dibuka dari iframe aplikasi eksekutif: serahkan hasilnya dulu
+  const [handOff, setHandOff] = useState(handOffSso);
+  useEffect(() => { handOff?.then((ok) => { if (!ok) setHandOff(null); }); }, []);
+  if (handOff) return <p style={{ padding: "2rem", fontFamily: "system-ui, sans-serif" }}>Kembali ke dashboard. Jendela ini akan tertutup sendiri…</p>;
   return <Outlet />;
 }
 
