@@ -39,9 +39,9 @@ const tableFor = (mode, modules) => mode !== "daring" ? TABLES[mode] : { sort: T
   cols: [...modules.map((m, i) => ["m" + i, m]), ["online", "Peserta daring", true], ["attendance", "Kehadiran", true]] };
 const valueOf = (col) => SORT_VALUES[col] || moduleCount(+col.slice(1));
 
-const sum = (list, get) => list.reduce((a, s) => a + get(s), 0);
-const uniq = (list) => [...new Set(list.filter(Boolean))];
-const clusterText = (s) => [s.cluster, s.clusterName].filter(Boolean).join(" · ");
+export const sum = (list, get) => list.reduce((a, s) => a + get(s), 0);
+export const uniq = (list) => [...new Set(list.filter(Boolean))];
+export const clusterText = (s) => [s.cluster, s.clusterName].filter(Boolean).join(" · ");
 
 function sortSchools(list, sort) {
   const [by, dir] = sort.split(":");
