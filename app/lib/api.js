@@ -69,6 +69,7 @@ const MESSAGES = {
   "No Rekap Pengajuan Kerma sheet found.": "File ini bukan Rekap Pengajuan Kerma: tidak ada sheet dengan kolom No Invoice dan Nilai Pengajuan.",
   "Uploaded sheet contains no data.": "Tidak ada data yang bisa diimpor dari file ini. Pastikan kolomnya sama dengan file hasil Ekspor.",
   "A file field containing the spreadsheet is required.": "Pilih file spreadsheet dulu.",
+  "A report needs a Power BI link or page content.": "Isi link Power BI atau isi halaman (HTML); salah satu wajib ada.",
   "Report not found.": "Laporan tidak ditemukan (mungkin sudah dihapus). Muat ulang halaman.",
   "Report order must include every report exactly once.": "Daftar laporan berubah di tempat lain. Muat ulang halaman lalu coba lagi.",
   "Photo must be a JPEG image.": "File ini bukan foto yang bisa dibaca. Pilih file gambar lain.",
@@ -106,7 +107,7 @@ const FIELD_LABELS = {
   newPassword: "Password baru", program: "Program", date: "Tanggal", pksValue: "Nilai PKS",
   submissionValue: "Nilai pengajuan", achievementValue: "Nilai capaian", feedback: "Umpan balik",
   participants: "Peserta", humanResources: "SDM", memberIds: "Nama SDM", targetMemberId: "Nama tujuan", issues: "Isu", sk: "File SK", pic: "PIC", location: "Lokasi", period: "Periode",
-  section: "Bagian", title: "Judul laporan", url: "Link Power BI", photo: "Foto", affiliation: "Unit",
+  section: "Bagian", title: "Judul laporan", url: "Link Power BI", html: "Isi halaman (HTML)", photo: "Foto", affiliation: "Unit",
 };
 
 function readableMessage(body, status, retryAfter) {

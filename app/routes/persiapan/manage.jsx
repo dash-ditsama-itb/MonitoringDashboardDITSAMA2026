@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { RequireAccess } from "../../components/Access.jsx";
 import { confirmAction, toast } from "../../components/feedback.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import {
-  allGroups, buildTree, extractEmbedUrl, findGroup, flattenReports, isPowerBiUrl, joinSection, REPORTS_PATH, reportPath,
+  allGroups, buildTree, extractEmbedUrl, findGroup, HtmlFrame, flattenReports, isPowerBiUrl, joinSection, REPORTS_PATH, reportPath,
   sectionKey, sectionTrail, splitSection, useReports,
 } from "../../components/Reports.jsx";
-import { EmptyState, ErrorNote, PageHead, Sheet, SkeletonCard, Spinner } from "../../components/ui.jsx";
+import { EmptyState, ErrorNote, PageHead, Segmented, Sheet, SkeletonCard, Spinner } from "../../components/ui.jsx";
 import { api, errorText } from "../../lib/api.js";
 import { invalidate } from "../../stores/data.js";
 
@@ -126,7 +126,7 @@ function ManagePage() {
 
   return (
     <div className="page">
-      <PageHead title="Kelola laporan" sub="Laporan Power BI yang tampil di menu Pendidikan Persiapan, dikelompokkan per bagian">
+      <PageHead title="Kelola laporan" sub="Laporan Power BI dan halaman HTML yang tampil di menu Pendidikan Persiapan, dikelompokkan per bagian">
         <button type="button" className="btn btn-primary" onClick={() => setForm({ report: null })}><Icon name="plus" size={16} />Tambah laporan</button>
       </PageHead>
       <ErrorNote error={error} onRetry={() => reload()} />
@@ -207,7 +207,7 @@ function Tree({ parent, ctx }) {
             onMove={(d) => ctx.moveItem(parentKey, i, d, it.report.id)} />
           <div className="rep-txt">
             <Link className="row-link" to={reportPath(it.report.id)}>{it.report.title}</Link>
-            <div className="row-meta"><span className="trunc">{it.report.url}</span></div>
+            <div className="row-meta"><span className="trunc">{it.report.url || "Halaman HTML (tanpa Power BI)"}</span>{it.report.url && it.report.html && <span>+ isi HTML</span>}</div>
           </div>
           <div className="row-actions">
             <NestButtons parent={parent} index={i} label={it.report.title} disabled={!!ctx.busy}
@@ -246,13 +246,13 @@ const groupOptions = (groups) => groups.map((g) => [g.key, g.parts.join(" › ")
 
 function ReportForm({ open, report, presetKey, tree, onClose }) {
   const groups = allGroups(tree);
-  const [f, setF] = useState({ groupKey: NEW_TOP, newName: "", addSub: false, title: "", url: "" });
+  const [f, setF] = useState({ groupKey: NEW_TOP, newName: "", addSub: false, title: "", url: "", html: "" });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!open) return;
     const key = report ? sectionKey(report.section) : presetKey || groups[0]?.key || NEW_TOP;
-    setF({ groupKey: findGroup(tree, key) ? key : NEW_TOP, newName: "", addSub: false, title: report?.title || "", url: report?.url || "" });
+    setF({ groupKey: findGroup(tree, key) ? key : NEW_TOP, newName: "", addSub: false, title: report?.title || "", url: report?.url || "", html: report?.html || "" });
     setErr(null);
   }, [open, report, presetKey]);
 
@@ -263,13 +263,16 @@ function ReportForm({ open, report, presetKey, tree, onClose }) {
   const parts = group ? [...group.parts, ...(f.addSub && newName ? [newName] : [])] : newName ? [newName] : [];
   const link = extractEmbedUrl(f.url);
   const linkOk = !f.url.trim() || isPowerBiUrl(link);
+  const html = f.html.trim();
 
   async function save() {
     const problem = (creating && nameProblem(newName, group ? "subbagian" : "bagian"))
-      || (!f.title.trim() && "Isi judul laporan.") || (!link && "Tempel link atau kode embed Power BI.")
-      || (!isPowerBiUrl(link) && "Link harus berupa link Power BI (https://app.powerbi.com/...).");
+      || (!f.title.trim() && "Isi judul laporan.") || (!link && !html && "Tempel link Power BI atau tulis isi halaman (HTML).")
+      || (link && !isPowerBiUrl(link) && "Link harus berupa link Power BI (https://app.powerbi.com/...).");
     if (problem) return setErr(problem);
-    const body = { section: joinSection(parts), title: f.title.trim(), url: link };
+    // ubah: link kosong = hapus laporan Power BI, isi kosong = hapus isi halaman
+    const body = { section: joinSection(parts), title: f.title.trim(),
+      ...(report ? { url: link || null, html } : { ...(link && { url: link }), ...(html && { html }) }) };
     setBusy(true); setErr(null);
     try {
       if (report) await api(`${REPORTS_PATH}/${report.id}`, { method: "PATCH", body });
@@ -316,16 +319,58 @@ function ReportForm({ open, report, presetKey, tree, onClose }) {
           {parts.length > 0 && f.title.trim() && (
             <p className="hint"><Icon name="info" size={14} />Tampil di menu: {[...parts, f.title.trim()].join(" › ")}</p>
           )}
-          <label className="field"><span className="field-lab">Link atau kode embed Power BI</span>
+          <label className="field"><span className="field-lab">Link atau kode embed Power BI {html && <span className="muted">(boleh kosong: halaman hanya berisi HTML)</span>}</span>
             <textarea rows={4} placeholder={'https://app.powerbi.com/view?r=…  atau  <iframe … src="https://app.powerbi.com/…"></iframe>'}
-              required spellCheck={false} value={f.url} onChange={(e) => set({ url: e.target.value })} />
+              spellCheck={false} value={f.url} onChange={(e) => set({ url: e.target.value })} />
           </label>
           {f.url.trim() && (linkOk
             ? link !== f.url.trim() && <p className="hint"><Icon name="checkCircle" size={14} />Link diambil dari kode embed: <span className="trunc">{link}</span></p>
             : <p className="hint err"><Icon name="alert" size={14} />Bukan link Power BI. Salin dari Power BI: File → Embed report → Publish to web.</p>)}
+          <HtmlEditor value={f.html} onChange={(v) => set({ html: v })} title={f.title.trim()} />
         </form>
       )}
     </Sheet>
+  );
+}
+
+// tombol bantu: bungkus teks terpilih (atau teks contoh) dengan tag HTML
+const HTML_TOOLS = [
+  ["Judul", "<h2>", "</h2>\n", "Judul"],
+  ["Paragraf", "<p>", "</p>\n", "Teks paragraf"],
+  ["Tebal", "<b>", "</b>", "teks tebal"],
+  ["Miring", "<i>", "</i>", "teks miring"],
+  ["Daftar", "<ul>\n  <li>", "</li>\n  <li>Butir kedua</li>\n</ul>\n", "Butir pertama"],
+  ["Tautan", '<a href="https://">', "</a>", "teks tautan"],
+  ["Tabel", "<table>\n  <tr><th>Kolom 1</th><th>Kolom 2</th></tr>\n  <tr><td>", "</td><td>Isi</td></tr>\n</table>\n", "Isi"],
+];
+
+/** Isi halaman laporan: kode HTML dengan tombol bantu, dan pratinjau persis seperti di halaman laporan. */
+function HtmlEditor({ value, onChange, title }) {
+  const [view, setView] = useState("code");
+  const box = useRef(null);
+  function wrap([, before, after, sample]) {
+    const el = box.current;
+    const s = el.selectionStart, e = el.selectionEnd;
+    const inner = value.slice(s, e) || sample;
+    onChange(value.slice(0, s) + before + inner + after + value.slice(e));
+    // setelah React menulis nilai baru (yang memindahkan kursor ke akhir): pilih teks di dalam tag
+    setTimeout(() => { el.focus(); el.setSelectionRange(s + before.length, s + before.length + inner.length); });
+  }
+  return (
+    <div className="field">
+      <span className="field-lab">Isi halaman (HTML) <span className="muted">opsional</span></span>
+      <div className="html-bar">
+        <Segmented label="Tampilan isi halaman" value={view} onChange={setView} options={[["code", "Kode HTML"], ["preview", "Pratinjau"]]} />
+        {view === "code" && <div className="html-tools">{HTML_TOOLS.map((t) => <button key={t[0]} type="button" className="btn btn-sm" onClick={() => wrap(t)}>{t[0]}</button>)}</div>}
+      </div>
+      {view === "code" ? (
+        <textarea ref={box} className="html-code" rows={14} spellCheck={false} maxLength={200000} aria-label="Kode HTML isi halaman"
+          placeholder={"<h2>Definisi</h2>\n<p>Mahasiswa TPB per tahun = …</p>"} value={value} onChange={(e) => onChange(e.target.value)} />
+      ) : value.trim() ? (
+        <div className="html-preview"><HtmlFrame html={value} title={"Pratinjau " + (title || "isi halaman")} /></div>
+      ) : <p className="hint">Belum ada isi halaman.</p>}
+      <p className="hint"><Icon name="info" size={14} />Tampil di atas laporan Power BI, mis. definisi atau keterangan data. Gambar dipasang lewat link (&lt;img src="https://…"&gt;).</p>
+    </div>
   );
 }
 

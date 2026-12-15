@@ -750,6 +750,11 @@ dialog.confirm.xwide{width:min(760px,calc(100vw - 32px))}
 .report-frame{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;
   height:calc(100dvh - 170px);min-height:440px}
 .report-frame iframe{display:block;width:100%;height:100%;border:0}
+.html-frame{display:block;width:100%;border:0}
+.html-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.html-tools{display:flex;flex-wrap:wrap;gap:6px}
+.html-code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;line-height:1.55;tab-size:2}
+.html-preview{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;max-height:460px;overflow:auto}
 .report-frame:fullscreen{border-radius:0;border:0}
 .report-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);background:var(--subtle)}
 .report-hint{display:none}

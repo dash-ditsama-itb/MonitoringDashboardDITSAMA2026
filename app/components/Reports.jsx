@@ -1,4 +1,5 @@
 // Laporan Power BI dashboard Pendidikan Persiapan (GET /persiapan/reports).
+import { useEffect, useRef, useState } from "react";
 import { useApi } from "../stores/data.js";
 
 export const REPORTS_PATH = "/persiapan/reports";
@@ -55,6 +56,33 @@ export function extractEmbedUrl(value) {
   const text = String(value || "").trim();
   const src = /<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i.exec(text)?.[1];
   return (src ?? text).replace(/&amp;/g, "&").trim();
+}
+
+// ------------------------------------------------ isi halaman (HTML) ---
+// Isi HTML laporan tampil di iframe sandbox tanpa allow-same-origin: skrip di dalamnya (kalau ada) berjalan terpisah
+// dan tidak bisa membaca sesi login dashboard. Tinggi iframe dikirim oleh skrip kecil di dalamnya lewat postMessage.
+const FRAME_HEAD = '<!doctype html><meta charset="utf-8"><base target="_blank"><style>'
+  // flow-root: margin judul/paragraf pertama-terakhir ikut terhitung dalam tinggi body
+  + 'html,body{margin:0}body{display:flow-root;font:14px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1A2233}'
+  + 'h1,h2,h3,h4{color:#204074;line-height:1.3;margin:.2em 0 .5em}p,ul,ol,table{margin:0 0 .8em}a{color:#2c5a98}'
+  + 'img,video,iframe{max-width:100%;height:auto}table{border-collapse:collapse}th,td{border:1px solid #D3DCE8;padding:6px 10px;text-align:left}'
+  + 'th{background:#F6F8FC}</style>';
+const FRAME_SIZE = "<script>(()=>{const send=()=>parent.postMessage({ditsamaHtmlHeight:Math.ceil(document.body.getBoundingClientRect().height)},\"*\");"
+  + "send();addEventListener(\"load\",send);new ResizeObserver(send).observe(document.body)})()</script>";
+
+export function HtmlFrame({ html, title }) {
+  const ref = useRef(null);
+  const [height, setHeight] = useState(60);
+  useEffect(() => {
+    const onMessage = (e) => {
+      const h = e.data?.ditsamaHtmlHeight;
+      if (e.source === ref.current?.contentWindow && typeof h === "number") setHeight(Math.min(Math.max(h, 20), 20000));
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  return <iframe ref={ref} className="html-frame" title={title} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+    srcDoc={FRAME_HEAD + html + FRAME_SIZE} style={{ height }} />;
 }
 
 export function isPowerBiUrl(url) {
