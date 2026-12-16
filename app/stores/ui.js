@@ -20,7 +20,7 @@ export const useUiStore = create((set) => ({
   capSearch: "",
 
   // tabel Data Kegiatan
-  act: { program: "", search: "", sort: "createdAt:desc", page: 1, perPage: 10 },
+  act: { program: "", status: "", search: "", sort: "createdAt:desc", page: 1, perPage: 10 },
 
   // Keuangan
   fin: { program: "all", source: "", years: [new Date().getFullYear()], periodYears: null, funding: "", month: "", submissionType: "", search: "", sort: "date:desc", page: 1, perPage: 10 },
