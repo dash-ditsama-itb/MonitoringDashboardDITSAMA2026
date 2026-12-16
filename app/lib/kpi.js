@@ -190,7 +190,7 @@ export const KPI = {
     title: "Telat update",
     arti: "Kegiatan yang tanggalnya sudah lewat tetapi datanya belum dilengkapi atau belum ditandai selesai.",
     rumus: "Tanggal kegiatan sebelum hari ini dan belum ditandai selesai. Tetap di daftar ini sampai PIC menekan Tandai selesai.",
-    catatan: "Lengkapi data lewat Isi data (kehadiran, nilai capaian, umpan balik, isu), lalu tandai selesai. Badge oranye di menu hanya menghitung yang tanggalnya 1–14 hari lalu; daftar ini tetap memuat semuanya.",
+    catatan: "Lengkapi data lewat Isi data (kehadiran, nilai capaian, umpan balik, isu), lalu tandai selesai. Angka oranye di menu program sama dengan jumlah daftar ini.",
   },
   upcoming: {
     title: "Agenda mendatang",

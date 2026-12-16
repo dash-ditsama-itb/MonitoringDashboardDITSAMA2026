@@ -7,7 +7,7 @@ import { Icon } from "../../components/Icon.jsx";
 import { Refreshing, SelectField } from "../../components/ui.jsx";
 import { DASHBOARDS, PROGRAMS } from "../../config.js";
 import {
-  activityStatus, byLabel, canEditFinance, canEditHumanResources, canManageUsers, daysFromToday, editablePrograms, LATE_BADGE_DAYS, levelLabel,
+  activityStatus, byLabel, canEditFinance, canEditHumanResources, canManageUsers, editablePrograms, levelLabel,
   monthKeyLabel, progColor, setActivityPrograms, sortLabels, withoutAll, ALL_PERIODS, CURRENT_PERIOD, periodText,
 } from "../../lib/format.js";
 import { useApi } from "../../stores/data.js";
@@ -39,8 +39,8 @@ function Shell({ session }) {
   const matches = useMatches();
   const withControl = matches.some((m) => m.handle?.control);
 
-  // badge per program dari dashboard utama: hijau = kegiatan hari ini (hari H), oranye = Telat update yang tanggalnya
-  // 1–14 hari lalu, kuning = isi Agenda mendatang (tanggal setelah hari ini + agenda belum bertanggal)
+  // badge per program dari dashboard utama: hijau = kegiatan hari ini (hari H), oranye = semua Telat update
+  // (sama dengan daftar Telat update di halaman program), kuning = isi Agenda mendatang (tanggal setelah hari ini + agenda belum bertanggal)
   const canActivities = ACCESS.activities.can(session);
   // program tambahan dari server digabung sebelum halaman di bawahnya digambar
   setActivityPrograms(useApi("/activity-programs").data?.data);
@@ -51,7 +51,7 @@ function Shell({ session }) {
     (data?.data?.calendar || []).forEach((e) => {
       const b = of(e.program), s = activityStatus(e);
       if (s === "ongoing") b.on++;
-      if (s === "late" && daysFromToday(e.date) >= -LATE_BADGE_DAYS) b.late++;
+      if (s === "late") b.late++;
       if (s === "upcoming") b.up++;
     });
     // jumlah Akan Datang dari server juga menghitung agenda tanpa tanggal (tidak ada di kalender)
@@ -95,7 +95,7 @@ function Shell({ session }) {
                 <span className="nav-dot" style={{ background: progColor(p.api) }} aria-hidden="true" />
                 <span className="nav-txt">{p.label}</span>
                 {b?.on > 0 && <span className="nav-badge green" title={`${b.on} kegiatan berlangsung`}>{b.on}</span>}
-                {b?.late > 0 && <span className="nav-badge orange" title={`${b.late} kegiatan telat update (${LATE_BADGE_DAYS} hari terakhir)`}>{b.late}</span>}
+                {b?.late > 0 && <span className="nav-badge orange" title={`${b.late} kegiatan telat update`}>{b.late}</span>}
                 {b?.up > 0 && <span className="nav-badge yellow" title={`${b.up} agenda mendatang`}>{b.up}</span>}
               </NavItem>
             );

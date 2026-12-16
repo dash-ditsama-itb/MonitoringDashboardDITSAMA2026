@@ -223,8 +223,6 @@ export function activityStatus(a) {
   return d > 0 ? "upcoming" : d < 0 ? "late" : "ongoing";
 }
 
-// badge oranye di menu: kegiatan Telat update sampai 14 hari setelah tanggalnya (H+1 sampai H+14)
-export const LATE_BADGE_DAYS = 14;
 
 // isu terberat sebuah kegiatan: "high" | "medium" | "low" | ""
 export function topIssueLevel(issues) {
