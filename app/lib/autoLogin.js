@@ -32,6 +32,12 @@ export const autoLoginAfterSignOut = () => {
   store(session, TRIED, false);
 };
 
+/**
+ * Pimpinan di dalam aplikasi eksekutif tidak keluar akun: Perspekta tidak memuat ulang dashboard saat berpindah menu,
+ * jadi halaman masuk akan tertahan. Tombol Keluar diganti ke halaman utama (pilih dashboard).
+ */
+export const staysSignedIn = (user) => isLeader(user) && embedKind() === "trusted";
+
 /** null = tab biasa; "trusted" = di dalam iframe aplikasi eksekutif; "other" = di dalam iframe situs lain. */
 export function embedKind() {
   if (typeof window === "undefined" || window.self === window.top) return null;

@@ -4,6 +4,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { useShallow } from "zustand/react/shallow";
 import { DASHBOARDS } from "../config.js";
 import { refreshUser } from "../lib/api.js";
+import { staysSignedIn } from "../lib/autoLogin.js";
 import { byLabel, grantLabel, programLabel, roleName } from "../lib/format.js";
 import { useAuthStore } from "../stores/auth.js";
 import { useUiStore } from "../stores/ui.js";
@@ -110,9 +111,12 @@ export function AppShell({ session, dashboard, nav, control, topbarEnd, profile 
 
 function ProfileSheet({ open, onClose, session, children }) {
   const signOut = useAuthStore((s) => s.signOut);
+  const stay = staysSignedIn(session);
   return (
     <Sheet open={open} onClose={onClose} title="Profil" footer={(
-      <><span className="grow" /><button className="btn btn-danger-ghost" type="button" onClick={() => { onClose(); signOut(); }}><Icon name="logout" size={16} />Keluar</button></>
+      <><span className="grow" />{stay
+        ? <Link className="btn" to="/" onClick={onClose}><Icon name="home" size={16} />Halaman utama</Link>
+        : <button className="btn btn-danger-ghost" type="button" onClick={() => { onClose(); signOut(); }}><Icon name="logout" size={16} />Keluar</button>}</>
     )}>
       <div className="profile">
         <span className="ava lg">{(session.name || "?").slice(0, 1).toUpperCase()}</span>
@@ -124,7 +128,9 @@ function ProfileSheet({ open, onClose, session, children }) {
           : session.role.grants.map((g) => (g === "pic" ? `PIC ${session.role.programs.map(programLabel).sort(byLabel()).join(", ")}` : grantLabel(g))).join(" · ")}</dd></div>
         {children}
       </dl>
-      <p className="hint"><Icon name="info" size={14} />Satu akun untuk kedua dashboard. Keluar berlaku untuk Pra-Universitas dan Pendidikan Persiapan.</p>
+      <p className="hint"><Icon name="info" size={14} />{stay
+        ? "Di dalam Perspekta, akun Pimpinan tetap masuk selama Akun ITB Anda aktif. Halaman utama berisi pilihan dashboard Pra-Universitas dan Pendidikan Persiapan."
+        : "Satu akun untuk kedua dashboard. Keluar berlaku untuk Pra-Universitas dan Pendidikan Persiapan."}</p>
     </Sheet>
   );
 }

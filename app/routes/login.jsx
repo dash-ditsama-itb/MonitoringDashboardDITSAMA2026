@@ -5,6 +5,7 @@ import { FeedbackHost } from "../components/feedback.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { DASHBOARDS } from "../config.js";
 import { refreshUser } from "../lib/api.js";
+import { staysSignedIn } from "../lib/autoLogin.js";
 import { roleName } from "../lib/format.js";
 import { useAuthStore } from "../stores/auth.js";
 import dashboardCss from "../styles/dashboard.css?url";
@@ -53,9 +54,10 @@ function Chooser({ session }) {
             </Link>
           ))}
         </nav>
-        <div className="gate-links">
+        {/* pimpinan di dalam Perspekta tidak keluar akun (lihat staysSignedIn) */}
+        {!staysSignedIn(session) && <div className="gate-links">
           <button type="button" className="link-btn" onClick={signOut}><Icon name="logout" size={15} />Keluar</button>
-        </div>
+        </div>}
       </div>
     </GateShell>
   );
