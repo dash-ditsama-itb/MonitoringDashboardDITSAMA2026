@@ -35,6 +35,7 @@ export function importSummary(d, noun, skipReason) {
   if (d.updatedCount) parts.push(`${n(d.updatedCount)} diperbarui`);
   if (d.duplicateCount) parts.push(`${n(d.duplicateCount)} sudah ada (tidak berubah)`);
   if (d.skippedCount) parts.push(`${n(d.skippedCount)} dilewati (${skipReason})`);
+  if (d.repeatedIdCount) parts.push(`${n(d.repeatedIdCount)} dilewati (ID sama dengan baris lain di file)`);
   if (d.ambiguousCount) parts.push(`${n(d.ambiguousCount)} dilewati (cocok dengan lebih dari satu data tersimpan)`);
   // data kegiatan: kegiatan periode sebelumnya yang tanggalnya sudah lewat otomatis ditandai selesai
   if (d.closedCount) parts.push(`${n(d.closedCount)} ${noun} periode sebelumnya ditandai selesai`);
@@ -50,6 +51,7 @@ export function ImportButton({ path, onDone, describe, hint }) {
   const [busy, setBusy] = useState(false);
   const [dup, setDup] = useState(null);
   const [odd, setOdd] = useState(null);   // nilai mencurigakan (Keuangan): ditanya sebelum disimpan
+  const [repeated, setRepeated] = useState(null);   // baris yang dilewati karena ID-nya dipakai baris lain
   // opts: { duplicateAction, confirmSuspicious } — dibawa terus sampai impor selesai
   const send = async (file, opts = {}) => {
     setBusy(true);
@@ -59,6 +61,7 @@ export function ImportButton({ path, onDone, describe, hint }) {
         ...(opts.confirmSuspicious ? { confirmSuspicious: "true" } : {}),
       });
       toast(describe ? describe(out.data || {}) : "Impor selesai.");
+      if (out.data?.repeatedIds?.length) setRepeated(out.data.repeatedIds);
       onDone?.(out.data);
     } catch (e) {
       if (e.status === 409 && e.raw?.data?.suspicious) setOdd({ file, opts, rows: e.raw.data.suspicious });
@@ -84,6 +87,7 @@ export function ImportButton({ path, onDone, describe, hint }) {
       <input ref={ref} type="file" accept={ACCEPT} hidden onChange={(e) => e.target.files[0] && send(e.target.files[0])} />
       <DuplicateDialog duplicates={dup?.duplicates} onChoose={choose} />
       <SuspiciousDialog rows={odd?.rows} onChoose={confirmOdd} />
+      <RepeatedIdDialog rows={repeated} onClose={() => setRepeated(null)} />
     </>
   );
 }
@@ -131,6 +135,45 @@ export function SuspiciousDialog({ rows, onChoose }) {
 }
 
 // pilihan untuk baris tanpa ID yang sama dengan data tersimpan atau baris lain di file
+const REPEATED_LIMIT = 20;
+
+// Setelah impor: baris yang dilewati karena kolom ID-nya sama dengan baris lain di file
+// (biasanya baris hasil salin yang ikut membawa ID). Hanya baris pertama dengan ID itu yang disimpan.
+function RepeatedIdDialog({ rows, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (rows && !d.open) d.showModal();
+    if (!rows && d.open) d.close();
+  }, [rows]);
+  const list = rows || [];
+  return (
+    <dialog ref={ref} className="confirm wide" onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      {rows && (
+        <div className="confirm-box">
+          <div className="confirm-ic"><Icon name="alert" size={20} /></div>
+          <h3>{list.length.toLocaleString("id-ID")} baris tidak diimpor karena ID-nya ganda</h3>
+          <p>Baris berikut memakai ID yang sama dengan baris lain di file, biasanya karena baris disalin beserta kolom ID-nya. Hanya baris pertama yang disimpan; baris lainnya sudah tersimpan seperti biasa.</p>
+          <ul className="dup-list">
+            {list.slice(0, REPEATED_LIMIT).map((x) => (
+              <li key={x.row}>
+                <b>{x.name || "–"}</b>
+                <small>Baris {x.row} · ID sama dengan baris {x.firstRow}</small>
+              </li>
+            ))}
+          </ul>
+          {list.length > REPEATED_LIMIT && <p className="muted small">dan {(list.length - REPEATED_LIMIT).toLocaleString("id-ID")} baris lainnya.</p>}
+          <p>Agar baris tersebut masuk sebagai kegiatan baru, <b>kosongkan kolom ID</b> pada baris itu lalu impor ulang file yang sama. Baris lain tidak berubah; bila muncul pertanyaan data yang sama, pilih <b>Perbarui data yang ada</b>.</p>
+          <div className="confirm-actions">
+            <button type="button" className="btn btn-primary" autoFocus onClick={onClose}>Mengerti</button>
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
 function DuplicateDialog({ duplicates, onChoose }) {
   const ref = useRef(null);
   useEffect(() => {
