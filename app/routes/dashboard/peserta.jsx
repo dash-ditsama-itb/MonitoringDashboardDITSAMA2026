@@ -13,7 +13,7 @@ import { SugtPeserta } from "../../components/SugtPeserta.jsx";
 import { WitPeserta } from "../../components/WitPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
 import { byLabel, fmtNum, fmtScore, programLabel, withoutAll } from "../../lib/format.js";
-import { useApi } from "../../stores/data.js";
+import { invalidate, useApi } from "../../stores/data.js";
 import { useUiStore } from "../../stores/ui.js";
 
 const ALL = "Semua";
@@ -337,7 +337,7 @@ function PesertaPage() {
   return (
     <div className="page">
       <PageHead title="Peserta" sub="Data peserta, nilai, dan sebaran sekolah per program">
-        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra), isWit && wit.reload(extra)])} />
+        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra).then(() => invalidate("/dashboard/peserta/sugt/nilai/kegiatan")), isWit && wit.reload(extra)])} />
       </PageHead>
 
       {tabs.length > 0 && <ProgramTabs items={tabs.map((p) => [p, p === ALL ? "Semua program" : sheetLabel(p)])} value={program} onChange={openTab} />}

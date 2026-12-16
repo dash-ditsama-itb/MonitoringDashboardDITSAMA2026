@@ -12,6 +12,7 @@ import { useUiStore } from "../stores/ui.js";
 import { ActivityForm } from "./ActivityForm.jsx";
 import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
+import { SugtScoreBreakdown } from "./SugtNilai.jsx";
 import { ExportButton, ImportButton, importSummary } from "./ImportExport.jsx";
 import {
   Bar, EmptyState, ErrorNote, LevelBadge, Pagination, SearchInput, Sheet, SortTh, Spinner, StatusBadge, TableSkeleton, usePending,
@@ -379,6 +380,7 @@ export function ActivityDetail({ activity: a, onClose, canEdit, onEdit, onToggle
                 <div className="metric"><span>Umpan balik</span><b>{a.feedback ?? "–"}</b><small>skala 0–100</small></div>
                 <div className="metric"><span>Keberjalanan</span><b className="metric-txt">{a.progress ? progressLabel(a.progress) : "–"}</b></div>
               </div>
+              {a.program === "sugt" && <SugtScoreBreakdown activity={a} />}
 
               <h3 className="detail-h">Peserta</h3>
               {a.participants?.length ? (

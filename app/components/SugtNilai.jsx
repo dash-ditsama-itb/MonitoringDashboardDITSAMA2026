@@ -1,9 +1,15 @@
 // Nilai per sekolah SUGT di halaman Peserta (tab SUGT), di bawah Capaian peserta.
 // Sumber: sheet Peserta_SUGT_Nilai (GET /dashboard/peserta/sugt/nilai) = rekap LMS per sekolah: jumlah pengerjaan
-// dan nilai rata-rata tiap pre-test, kuis Modul 1-5, dan post-test, untuk 47 sekolah SUGT dan sekolah pengimbasan.
+// dan nilai rata-rata tiap pre-test, kuis modul, dan post-test, untuk 47 sekolah utama SUGT dan sekolah pengimbasan.
+// Ada dua tabel: Siswa (data utama endpoint) dan GTK (field gtk).
+// Nilai tes/modul tiap sekolah juga jadi nilai capaian kegiatan daringnya (GET/POST /dashboard/peserta/sugt/nilai/kegiatan).
 import { useMemo, useState } from "react";
-import { byLabel, fmtNum } from "../lib/format.js";
+import { api as request, errorText } from "../lib/api.js";
+import { byLabel, canEditActivity, fmtNum } from "../lib/format.js";
+import { useAuthStore } from "../stores/auth.js";
+import { invalidate, useApi } from "../stores/data.js";
 import { ChartCanvas } from "./ChartCanvas.jsx";
+import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
 import { clusterText, uniq } from "./SugtPeserta.jsx";
 import { EmptyState, ErrorNote, Kpi, Pagination, Pending, SearchInput, SelectField, SortTh, Spinner } from "./ui.jsx";
@@ -11,8 +17,17 @@ import { EmptyState, ErrorNote, Kpi, Pagination, Pending, SearchInput, SelectFie
 const ALL = "Semua";
 const PER_PAGE = 25;
 const MIN_TRIES = 5;   // peringkat terendah hanya sekolah dengan pengerjaan cukup banyak
-const GROUPS = [["sugt", "Sekolah SUGT", "#3a6db0"], ["imbas", "Sekolah pengimbasan", "#8B5CF6"]];
+const GROUPS = [["sugt", "Sekolah utama", "#3a6db0"], ["imbas", "Sekolah pengimbasan", "#8B5CF6"]];
 const groupName = (g) => GROUPS.find((x) => x[0] === g)?.[1] ?? g;
+// label kecil di tabel, warnanya sama dengan batang grafik
+const GROUP_TAG = { sugt: ["Utama", "#E7EEF8", "#2F5C99"], imbas: ["Pengimbasan", "#F1ECFE", "#6A3FD0"] };
+const AUDIENCES = [["siswa", "Siswa"], ["gtk", "GTK"]];
+// "Modul 5 (Merancang Pembelajaran STEM dan Riset)" -> "Modul 5"
+const shortExam = (e) => e.replace(/\s*\(.*?\)\s*/g, " ").trim();
+const modulRange = (exams) => {
+  const n = exams.filter((e) => kind(e) === "modul").map((e) => /\d+/.exec(e)?.[0]).filter(Boolean);
+  return n.length ? `Modul ${n[0]}–${n[n.length - 1]}` : "kuis modul";
+};
 const one = (n) => n == null ? "–" : n.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const kind = (exam) => /^pre/i.test(exam) ? "pre" : /^post/i.test(exam) ? "post" : /^modul/i.test(exam) ? "modul" : "other";
 
@@ -87,10 +102,14 @@ function ChartCard({ title, sub, config, height, children }) {
 
 /** Bagian tersendiri di bawah Capaian peserta (tab SUGT). api = useApi("/dashboard/peserta/sugt/nilai"). */
 export function SugtNilai({ api }) {
-  const d = api.data?.data;
+  const all = api.data?.data;
+  const [aud, setAud] = useState("siswa");
+  const d = all && (aud === "gtk" ? all.gtk : all);
+  const who = AUDIENCES.find(([k]) => k === aud)[1];
   const [f, setF] = useState({ group: "", cluster: "", exam: "" });
   const exams = d?.exams || [];
-  const examIx = Math.max(0, exams.indexOf(f.exam || exams.find((e) => kind(e) === "post") || exams[0]));
+  // tes pilihan tetap bila ada di tabel ini; GTK punya Modul 1-8, siswa Modul 1-5
+  const examIx = Math.max(0, exams.indexOf(exams.includes(f.exam) ? f.exam : exams.find((e) => kind(e) === "post") || exams[0]));
   const rows = useMemo(() => (d?.schools || []).filter((s) =>
     (!f.group || s.group === f.group) && (!f.cluster || s.cluster === f.cluster)), [d, f.group, f.cluster]);
 
@@ -100,7 +119,7 @@ export function SugtNilai({ api }) {
     const perExam = (list) => exams.map((_, i) => weighted(list.map((s) => s.scores[i])));
     const series = (pick) => groups.map(([g, name, color]) => [name, perExam(rows.filter((s) => s.group === g)).map((w) => w ? pick(w) : null), color]);
     // "Pre-Test STEM" -> dua baris "Pre" / "STEM" supaya sembilan label muat di kartu setengah lebar
-    const short = exams.map((e) => e.replace(/^pre[\s-]*test/i, "Pre").replace(/^post[\s-]*test/i, "Post").split(" "));
+    const short = exams.map((e) => shortExam(e).replace(/^pre[\s-]*test/i, "Pre").replace(/^post[\s-]*test/i, "Post").split(" "));
     const ofKind = (k) => weighted(rows.flatMap((s) => s.scores.filter((_, i) => kind(exams[i]) === k)));
     // per klaster: hanya sekolah SUGT (pengimbasan tidak punya klaster)
     const clusters = uniq(rows.filter((s) => s.cluster).map((s) => s.cluster)).sort(byLabel());
@@ -121,17 +140,19 @@ export function SugtNilai({ api }) {
     };
   }, [d, rows, examIx]);
 
-  if (!d) {
+  if (!all) {
     return <>
       <ErrorNote error={api.error} onRetry={() => api.reload()} />
       {api.loading && <section className="card"><div className="note"><Spinner />Memuat nilai per sekolah SUGT…</div></section>}
     </>;
   }
-  if (!d.schools.length) {
+  const audienceField = <SelectField label="Peserta" value={aud} onChange={setAud} options={AUDIENCES.map(([k, label]) => [k, `${label} (${(k === "gtk" ? all.gtk : all)?.schools?.length ? "ada data" : "belum ada data"})`])} />;
+  if (!d?.schools?.length) {
     return (
       <section className="card">
-        <div className="card-head"><div><Title>Nilai per sekolah</Title></div></div>
-        <EmptyState icon="trend" title="Belum ada data nilai per sekolah">Data tampil otomatis setelah sheet Peserta_SUGT_Nilai di spreadsheet peserta terisi.</EmptyState>
+        <div className="card-head"><div><Title>Nilai per sekolah · {who}</Title></div></div>
+        <div className="filter-bar" style={{ padding: "4px 0 0" }}>{audienceField}</div>
+        <EmptyState icon="trend" title={`Belum ada data nilai ${who}`}>Data tampil otomatis setelah tabel nilai {who} di sheet Peserta_SUGT_Nilai terisi.</EmptyState>
       </section>
     );
   }
@@ -139,7 +160,7 @@ export function SugtNilai({ api }) {
   const count = (g) => d.schools.filter((s) => s.group === g).length;
   const clusterOptions = uniq(d.schools.filter((s) => s.cluster && (!f.group || s.group === f.group)).map((s) => s.cluster)).sort(byLabel())
     .map((c) => [c, clusterText(d.schools.find((s) => s.cluster === c))]);
-  const exam = exams[examIx];
+  const exam = shortExam(exams[examIx] || "");
   const pre = view.ofKind("pre"), modul = view.ofKind("modul"), post = view.ofKind("post");
   const lab = (t) => <>{t}<span className="kpi-prog">SUGT</span></>;
   const two = view.groups.length > 1;
@@ -148,15 +169,16 @@ export function SugtNilai({ api }) {
     <>
       <section className="card">
         <div className="card-head">
-          <div><Title>Nilai per sekolah</Title>
-            <div className="card-sub">Rekap LMS: pre-test, kuis Modul 1–5, dan post-test · {fmtNum(count("sugt"))} sekolah SUGT dan {fmtNum(count("imbas"))} sekolah pengimbasan</div></div>
+          <div><Title>Nilai per sekolah · {who}</Title>
+            <div className="card-sub">Rekap LMS {who}: pre-test, kuis {modulRange(exams)}, dan post-test · {fmtNum(count("sugt"))} sekolah utama dan {fmtNum(count("imbas"))} sekolah pengimbasan</div></div>
         </div>
         <div className="filter-bar" style={{ padding: "4px 0 0" }}>
+          {audienceField}
           <SelectField label="Kelompok sekolah" value={f.group || ALL} onChange={(v) => setF({ ...f, group: v === ALL ? "" : v, cluster: v === "imbas" ? "" : f.cluster })}
             options={[[ALL, "Semua sekolah"], ...GROUPS.map(([g, name]) => [g, `${name} (${count(g)})`])]} />
           {clusterOptions.length > 0 && <SelectField label="Klaster" value={f.cluster || ALL} onChange={(v) => setF({ ...f, cluster: v === ALL ? "" : v })}
             options={[[ALL, "Semua klaster"], ...clusterOptions]} />}
-          <SelectField label="Tes untuk klaster & peringkat" value={exam} onChange={(v) => setF({ ...f, exam: v })} options={exams} />
+          <SelectField label="Tes untuk klaster & peringkat" value={exam} onChange={(v) => setF({ ...f, exam: v })} options={exams.map((e) => [e, shortExam(e)])} />
           {(f.group || f.cluster) && <button type="button" className="btn btn-sm filter-reset" onClick={() => setF({ ...f, group: "", cluster: "" })}>Reset filter</button>}
         </div>
         {d.note && <p className="hint"><Icon name="info" size={14} /> {d.note}</p>}
@@ -166,35 +188,41 @@ export function SugtNilai({ api }) {
       <Pending busy={api.loading}>
         <div className="kpi-row six">
           <Kpi label={lab("Sekolah")} icon="building" value={fmtNum(rows.length)} hint={`${fmtNum(view.withData)} sudah punya pengerjaan`} />
-          <Kpi label={lab("Akun terdaftar")} icon="users" value={view.registered ? fmtNum(view.registered) : "–"} hint={view.registered ? "akun LMS sekolah SUGT" : "tidak tercatat untuk pengimbasan"} />
+          <Kpi label={lab("Akun terdaftar")} icon="users" value={view.registered ? fmtNum(view.registered) : "–"} hint={view.registered ? `akun LMS ${who} sekolah utama` : "tidak tercatat untuk pengimbasan"} />
           <Kpi label={lab("Total pengerjaan")} icon="layers" value={fmtNum(view.tries)} hint="semua tes dan kuis, termasuk ulang" />
           <Kpi label={lab("Rata-rata pre-test")} icon="clipboard" value={one(pre?.score)} hint={pre ? `${fmtNum(pre.count)} pengerjaan` : "belum ada data"} />
-          <Kpi label={lab("Rata-rata kuis modul")} icon="book" value={one(modul?.score)} hint={modul ? `Modul 1–5 · ${fmtNum(modul.count)} pengerjaan` : "belum ada data"} />
+          <Kpi label={lab("Rata-rata kuis modul")} icon="book" value={one(modul?.score)} hint={modul ? `${modulRange(exams)} · ${fmtNum(modul.count)} pengerjaan` : "belum ada data"} />
           <Kpi label={lab("Rata-rata post-test")} icon="grad" value={one(post?.score)} hint={post ? `${fmtNum(post.count)} pengerjaan` : "belum ada data"} />
         </div>
         <p className="hint">Rata-rata di kartu dan grafik dihitung dari semua pengerjaan, jadi sekolah dengan lebih banyak pengerjaan berbobot lebih besar. Kolom <b>Rata-rata</b> di tabel adalah rata-rata nilai tes milik sekolah itu.</p>
 
         {!rows.length ? <section className="card"><EmptyState icon="building" title="Tidak ada sekolah untuk filter ini" /></section> : <>
           <div className="grid g-2">
-            <ChartCard title="Rata-rata nilai per tes" sub={two ? "Sekolah SUGT dibandingkan sekolah pengimbasan" : groupName(view.groups[0]?.[0])} config={view.avgChart} height={300} />
-            <ChartCard title="Jumlah pengerjaan per tes" sub="Termasuk pengerjaan ulang, bukan jumlah peserta" config={view.triesChart} height={300} />
+            <ChartCard title={`Rata-rata nilai per tes · ${who}`} sub={two ? "Sekolah utama (biru) dibandingkan sekolah pengimbasan (ungu)" : groupName(view.groups[0]?.[0])} config={view.avgChart} height={300} />
+            <ChartCard title={`Jumlah pengerjaan per tes · ${who}`} sub="Termasuk pengerjaan ulang, bukan jumlah peserta" config={view.triesChart} height={300} />
           </div>
           <div className="grid g-2">
             {view.clusterChart
-              ? <ChartCard title={`Rata-rata ${exam} per klaster`} sub="Hanya sekolah SUGT; sekolah pengimbasan tidak berklaster" config={view.clusterChart} height={view.clusters.length * 40 + 60} />
-              : <ChartCard title={`Rata-rata ${exam} per klaster`} sub="Sekolah pengimbasan tidak berklaster"><div className="empty-inline">Pilih kelompok Sekolah SUGT atau Semua sekolah.</div></ChartCard>}
+              ? <ChartCard title={`Rata-rata ${exam} per klaster`} sub="Hanya sekolah utama; sekolah pengimbasan tidak berklaster" config={view.clusterChart} height={view.clusters.length * 40 + 60} />
+              : <ChartCard title={`Rata-rata ${exam} per klaster`} sub="Sekolah pengimbasan tidak berklaster"><div className="empty-inline">Pilih kelompok Sekolah utama atau Semua sekolah.</div></ChartCard>}
             {view.lowestChart
               ? <ChartCard title={`Nilai ${exam} terendah`} sub={`${view.lowest.length} sekolah dengan rata-rata terendah · minimal ${MIN_TRIES} pengerjaan`} config={view.lowestChart} height={view.lowest.length * 30 + 60} />
               : <ChartCard title={`Nilai ${exam} terendah`} sub={`Minimal ${MIN_TRIES} pengerjaan`}><div className="empty-inline">Belum ada sekolah dengan {MIN_TRIES} pengerjaan atau lebih.</div></ChartCard>}
           </div>
-          <ScoreTable rows={rows} exams={exams} />
+          <ScoreTable rows={rows} exams={exams} who={who} />
         </>}
       </Pending>
+      <CapaianKegiatan />
     </>
   );
 }
 
-function ScoreTable({ rows, exams }) {
+function GroupTag({ group }) {
+  const [label, bg, fg] = GROUP_TAG[group] || GROUP_TAG.sugt;
+  return <span className="tag-soft" style={{ background: bg, color: fg }}>{label}</span>;
+}
+
+function ScoreTable({ rows, exams, who }) {
   const [q, setQ] = useState("");
   // awalnya urut akun terdaftar (sekolah SUGT terbesar dulu): sekolah dengan 1-2 pengerjaan bernilai 100 tidak langsung di puncak
   const [sort, setSort] = useState("reg:desc");
@@ -226,7 +254,7 @@ function ScoreTable({ rows, exams }) {
   return (
     <section className="card">
       <div className="card-head">
-        <div><Title>Nilai per sekolah</Title><div className="card-sub">{fmtNum(list.length)} sekolah · nilai rata-rata, dengan jumlah pengerjaan di bawahnya · klik judul kolom untuk mengurutkan</div></div>
+        <div><Title>Tabel nilai {who}</Title><div className="card-sub">{fmtNum(list.length)} sekolah · <b style={{ color: GROUP_TAG.sugt[2] }}>biru = sekolah utama</b>, <b style={{ color: GROUP_TAG.imbas[2] }}>ungu = sekolah pengimbasan</b> · nilai rata-rata, dengan jumlah pengerjaan di bawahnya · klik judul kolom untuk mengurutkan</div></div>
         <SearchInput className="compact" value={q} onChange={(v) => { setQ(v); setAt({ ...at, page: 1 }); }} placeholder="Cari sekolah, klaster, provinsi" delay={150} />
       </div>
       {!list.length ? <div className="empty-inline">Tidak ada sekolah yang cocok.</div> : (
@@ -234,15 +262,15 @@ function ScoreTable({ rows, exams }) {
           <thead><tr>
             {th("school", "Sekolah", undefined, "asc")}
             {th("reg", "Akun", "num")}
-            {exams.map((e, i) => <SortTh key={e} col={"x" + i} sort={sort} onSort={(s) => { setSort(s); setAt({ ...at, page: 1 }); }} className="num">{e}</SortTh>)}
+            {exams.map((e, i) => <SortTh key={e} col={"x" + i} sort={sort} onSort={(s) => { setSort(s); setAt({ ...at, page: 1 }); }} className="num"><span title={e}>{shortExam(e)}</span></SortTh>)}
             {th("avg", "Rata-rata", "num")}
           </tr></thead>
           <tbody>{shown.map((s) => {
             const avg = schoolAverage(s);
             return (
               <tr key={s.group + s.school}>
-                <td><div className="cell-strong">{s.school}</div>
-                  <div className="row-meta">{s.group === "imbas" ? <span className="tag-soft">Pengimbasan</span> : <span>{clusterText(s)}</span>}{s.province && <span>{s.province}</span>}</div></td>
+                <td style={{ boxShadow: `inset 3px 0 0 ${GROUPS.find(([g]) => g === s.group)?.[2]}` }}><div className="cell-strong">{s.school}</div>
+                  <div className="row-meta"><GroupTag group={s.group} />{s.cluster && <span>{clusterText(s)}</span>}{s.province && <span>{s.province}</span>}</div></td>
                 <td className="num">{s.registered == null ? <span className="muted">–</span> : fmtNum(s.registered)}</td>
                 {s.scores.map((c, i) => <td key={i} className="num">{cell(c)}</td>)}
                 <td className="num"><b>{avg == null ? "–" : one(avg)}</b></td>
@@ -254,5 +282,88 @@ function ScoreTable({ rows, exams }) {
       <Pagination pagination={{ totalRecords: list.length, currentPage: page, totalPages }} perPage={at.perPage} noun="sekolah"
         onPage={(p) => setAt({ ...at, page: p })} onPerPage={(p) => setAt({ page: 1, perPage: p })} />
     </section>
+  );
+}
+
+const KEGIATAN = "/dashboard/peserta/sugt/nilai/kegiatan";
+const cellText = (c) => c ? `${one(c.score)} (${fmtNum(c.count)} pengerjaan)` : "belum ada nilai";
+
+/**
+ * Nilai capaian kegiatan daring SUGT: tiap Pre/Post Test dan Sesi Daring (Modul N) satu sekolah mendapat
+ * rata-rata nilai Siswa dan GTK tes itu. Luring, coaching clinic, dan sosialisasi tidak punya nilai.
+ */
+function CapaianKegiatan() {
+  const session = useAuthStore((s) => s.session);
+  const canWrite = canEditActivity(session, "sugt");
+  const api = useApi(KEGIATAN);
+  const [busy, setBusy] = useState(false);
+  const d = api.data?.data;
+  const items = d?.items || [];
+  const scored = items.filter((x) => x.value != null);
+  const pending = scored.filter((x) => x.value !== x.current);
+  const withBoth = scored.filter((x) => x.siswa && x.gtk).length;
+  const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.value, 0) / scored.length) : null;
+
+  const apply = async () => {
+    const replaced = pending.filter((x) => x.current != null).length;
+    const ok = await confirmAction({
+      title: `Isi nilai capaian ${fmtNum(pending.length)} kegiatan daring SUGT?`, confirmText: "Isi nilai capaian",
+      body: `Nilai capaian tiap kegiatan diisi rata-rata nilai Siswa dan GTK dari sheet Peserta_SUGT_Nilai.${replaced ? ` ${fmtNum(replaced)} kegiatan sudah punya nilai lain dan akan diganti.` : ""} Setiap perubahan tercatat di Riwayat edit.`,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const out = await request(KEGIATAN, { method: "POST" });
+      toast(`${fmtNum(out.data.updated)} kegiatan diperbarui nilai capaiannya.`);
+      invalidate("/activities", "/dashboard", "/activity-logs");
+    } catch (e) { toast(errorText(e), "err"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div><Title>Nilai capaian kegiatan daring</Title>
+          <div className="card-sub">Nilai tes dan modul tiap sekolah dimasukkan ke nilai capaian kegiatannya di Data Kegiatan</div></div>
+        {canWrite && d && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={apply} disabled={busy || !pending.length}>
+            {busy ? <Spinner /> : <Icon name="check" size={15} />}{pending.length ? `Isi ${fmtNum(pending.length)} nilai capaian` : "Semua sudah terisi"}
+          </button>
+        )}
+      </div>
+      <ErrorNote error={api.error} onRetry={() => api.reload()} />
+      {!d ? (api.loading && <div className="note"><Spinner />Mencocokkan kegiatan dengan nilai…</div>) : <>
+        <div className="kpi-row" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))" }}>
+          <Kpi label="Kegiatan bernilai" icon="target" value={fmtNum(scored.length)} hint={`${fmtNum(withBoth)} dengan nilai Siswa dan GTK`} />
+          <Kpi label="Rata-rata capaian" icon="trend" value={avg == null ? "–" : avg + "%"} hint="rata-rata kegiatan tes & modul" />
+          <Kpi label="Sudah masuk" icon="checkCircle" value={fmtNum(scored.length - pending.length)} hint="nilai capaian sama dengan sheet" />
+          <Kpi label="Belum / berubah" icon="alert" value={fmtNum(pending.length)} hint={pending.length ? "tekan tombol Isi untuk memasukkan" : "tidak ada yang perlu diisi"} tone={pending.length ? "t-upcoming" : undefined} />
+        </div>
+        <p className="hint">
+          Cara hitung: kegiatan <b>Pre/Post Test</b> dan <b>Sesi Daring (Modul N)</b> tiap sekolah mendapat rata-rata nilai Siswa dan nilai GTK untuk tes itu (dibulatkan); bila hanya salah satu yang ada, dipakai yang ada.
+          Kegiatan <b>luring</b>, coaching clinic, sosialisasi, dan Sesi Daring 2 (Asinkron) tidak punya nilai di sheet, jadi tidak diubah.
+          Rinciannya (Siswa dan GTK) tampil di detail kegiatan.
+          {d.unmatched.length > 0 && ` ${fmtNum(d.unmatched.length)} kegiatan tes/modul tidak ditemukan sekolahnya di sheet: ${d.unmatched.slice(0, 5).map((x) => x.name).join(", ")}${d.unmatched.length > 5 ? ", …" : ""}.`}
+          {" "}Setelah impor ulang Data Kegiatan dengan kolom Nilai Capaian kosong, tekan tombol ini lagi.
+        </p>
+      </>}
+    </section>
+  );
+}
+
+/** Rincian nilai capaian di detail kegiatan SUGT (Siswa dan GTK); kosong bila kegiatan itu tidak punya nilai di sheet. */
+export function SugtScoreBreakdown({ activity }) {
+  const api = useApi(KEGIATAN);
+  const item = api.data?.data?.items?.find((x) => x.id === activity.id);
+  if (!item) return null;
+  return (
+    <div className="note" style={{ marginTop: 10 }}>
+      <Icon name="info" size={16} />
+      <span>
+        <b>Rincian nilai capaian ({shortExam(item.exam)}, dari sheet nilai LMS):</b> Siswa {cellText(item.siswa)} · GTK {cellText(item.gtk)}
+        {item.value != null && <> → rata-rata <b>{item.value}</b></>}
+        {item.value != null && item.value !== activity.achievementValue && " · belum dimasukkan ke nilai capaian (tombol Isi nilai capaian di Peserta → SUGT)"}
+      </span>
+    </div>
   );
 }
