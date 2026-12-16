@@ -1,5 +1,6 @@
 // Tabel Data Kegiatan (server: pencarian, urutan, halaman, hapus massal, impor/ekspor) + panel rincian.
 import { useEffect, useMemo, useState } from "react";
+import { PHASES } from "../config.js";
 import { api, errorText } from "../lib/api.js";
 import {
   activityStatus, attendance, canEditActivity, editablePrograms, fmtDate, fmtDateLong, fmtDateTime, fmtRelative,
@@ -18,6 +19,9 @@ import {
 
 // filter status: aturan sama dengan badge Status (activityStatus), dihitung di server
 const STATUS_OPTIONS = [["", "Semua status"], ...["upcoming", "ongoing", "late", "done"].map((v) => [v, statusLabel(v)])];
+
+// filter fase: semua fase kegiatan + kegiatan yang fasenya belum diisi
+const PHASE_OPTIONS = [["", "Semua fase"], ...PHASES, ["none", "Fase belum diisi"]];
 
 const SORTS = [
   ["createdAt:desc", "Terbaru diinput"], ["createdAt:asc", "Terlama diinput"],
@@ -110,7 +114,7 @@ export function ActivitiesTable({ fixedProgram, title = "Data Kegiatan", sub }) 
   const isLimited = mine.length > 0 && mine.length < PROGRAMS_AZ.length;
   const stored = useUiStore((s) => s.act);
   const patch = useUiStore((s) => s.patch);
-  const [local, setLocal] = useState({ program: fixedProgram, status: "", search: "", sort: "date:desc", page: 1, perPage: 10 });
+  const [local, setLocal] = useState({ program: fixedProgram, status: "", phase: "", search: "", sort: "date:desc", page: 1, perPage: 10 });
   const st = fixedProgram ? local : stored;
   const update = (v) => fixedProgram ? setLocal((x) => ({ ...x, ...v })) : patch("act", v);
 
@@ -123,8 +127,9 @@ export function ActivitiesTable({ fixedProgram, title = "Data Kegiatan", sub }) 
     : st.program === "mine" ? (mine.length ? mine : ["all"])
     : st.program ? [st.program] : ["all"];
   const [sortBy, sortOrder] = st.sort.split(":");
-  const status = st.status || "";
-  const query = { programs, page: st.page, perPage: st.perPage, search: st.search, sortBy, sortOrder, ...(status ? { status } : {}) };
+  const status = st.status || "", phase = st.phase || "";
+  const filters = { ...(status ? { status } : {}), ...(phase ? { phase } : {}) };
+  const query = { programs, page: st.page, perPage: st.perPage, search: st.search, sortBy, sortOrder, ...filters };
   const { data, error, loading, reload } = useApi("/activities", query);
   const busy = usePending(loading && !!data);
   const rows = data?.data || [];
@@ -134,7 +139,7 @@ export function ActivitiesTable({ fixedProgram, title = "Data Kegiatan", sub }) 
   useEffect(() => {
     if (pagination && pagination.totalPages > 0 && st.page > pagination.totalPages) update({ page: pagination.totalPages });
   }, [pagination?.totalPages]);
-  useEffect(() => { setSelected(new Set()); }, [st.page, st.perPage, st.search, st.sort, st.program, status]);
+  useEffect(() => { setSelected(new Set()); }, [st.page, st.perPage, st.search, st.sort, st.program, status, phase]);
   // rincian ikut diperbarui setelah data dimuat ulang
   useEffect(() => { if (detail) setDetail(rows.find((r) => r.id === detail.id) || detail); }, [data]);
 
@@ -181,7 +186,7 @@ export function ActivitiesTable({ fixedProgram, title = "Data Kegiatan", sub }) 
             describe={(d) => importSummary(d, "kegiatan", isLimited ? "program tidak dikenal atau di luar akses Anda" : "program tidak dikenal")}
             onDone={refreshActivities} />}
           <ExportButton path="/activity/export" filename="data-kegiatan.xlsx"
-            query={{ programs, search: st.search, sortBy, sortOrder, ...(status ? { status } : {}) }} />
+            query={{ programs, search: st.search, sortBy, sortOrder, ...filters }} />
           {canAdd && (
             <button type="button" className="btn btn-primary" onClick={() => setForm({ activity: null })}>
               <Icon name="plus" size={16} /><span className="btn-txt">Tambah kegiatan</span>
@@ -199,6 +204,9 @@ export function ActivitiesTable({ fixedProgram, title = "Data Kegiatan", sub }) 
         )}
         <select className="tb-select" value={status} onChange={(e) => update({ status: e.target.value, page: 1 })} aria-label="Filter status">
           {STATUS_OPTIONS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+        <select className="tb-select" value={phase} onChange={(e) => update({ phase: e.target.value, page: 1 })} aria-label="Filter fase">
+          {PHASE_OPTIONS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </select>
         <select className="tb-select" value={st.sort} onChange={(e) => update({ sort: e.target.value, page: 1 })} aria-label="Urutkan">
           {SORTS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
@@ -221,10 +229,10 @@ export function ActivitiesTable({ fixedProgram, title = "Data Kegiatan", sub }) 
               action={<button type="button" className="btn btn-sm" onClick={() => update({ search: "", page: 1 })}>Hapus pencarian</button>}>
               Coba kata kunci lain: nama kegiatan, nama PIC, atau lokasi.
             </EmptyState>
-          : status
-          ? <EmptyState icon="search" title={`Tidak ada kegiatan berstatus ${statusLabel(status)}`}
-              action={<button type="button" className="btn btn-sm" onClick={() => update({ status: "", page: 1 })}>Tampilkan semua status</button>}>
-              Pilih status lain atau program lain.
+          : status || phase
+          ? <EmptyState icon="search" title={`Tidak ada kegiatan ${[status && `berstatus ${statusLabel(status)}`, phase && (phase === "none" ? "tanpa fase" : `di fase ${phaseLabel(phase)}`)].filter(Boolean).join(" ")}`}
+              action={<button type="button" className="btn btn-sm" onClick={() => update({ status: "", phase: "", page: 1 })}>Hapus filter status & fase</button>}>
+              Pilih status, fase, atau program lain.
             </EmptyState>
           : <EmptyState title="Belum ada kegiatan"
               action={canAdd && <button type="button" className="btn btn-primary btn-sm" onClick={() => setForm({ activity: null })}><Icon name="plus" size={15} />Tambah kegiatan</button>}>
