@@ -8,6 +8,7 @@ import {
 } from "../../components/ui.jsx";
 import { RekapPeserta } from "../../components/RekapPeserta.jsx";
 import { CapaianPeserta } from "../../components/CapaianPeserta.jsx";
+import { SugtNilai } from "../../components/SugtNilai.jsx";
 import { SugtPeserta } from "../../components/SugtPeserta.jsx";
 import { WitPeserta } from "../../components/WitPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
@@ -309,6 +310,8 @@ function PesertaPage() {
   // sheet Peserta_SUGT berisi jumlah per sekolah (tanpa nama), jadi datanya dari endpoint sendiri
   const isSugt = noData && rekapProgramApi(program) === "sugt";
   const sugt = useApi("/dashboard/peserta/sugt", undefined, { enabled: isSugt });
+  // nilai per sekolah (sheet Peserta_SUGT_Nilai): bagian tersendiri di bawah Capaian peserta
+  const sugtNilai = useApi("/dashboard/peserta/sugt/nilai", undefined, { enabled: isSugt });
   // sheet Peserta_WIT berisi formulir pendaftaran (pendaftar, bukan peserta terpilih), jadi juga punya endpoint sendiri
   const isWit = noData && rekapProgramApi(program) === "wit";
   const wit = useApi("/dashboard/peserta/wit", undefined, { enabled: isWit });
@@ -334,7 +337,7 @@ function PesertaPage() {
   return (
     <div className="page">
       <PageHead title="Peserta" sub="Data peserta, nilai, dan sebaran sekolah per program">
-        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isWit && wit.reload(extra)])} />
+        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra), isWit && wit.reload(extra)])} />
       </PageHead>
 
       {tabs.length > 0 && <ProgramTabs items={tabs.map((p) => [p, p === ALL ? "Semua program" : sheetLabel(p)])} value={program} onChange={openTab} />}
@@ -385,6 +388,8 @@ function PesertaPage() {
 
       {/* capaian (medali, juara) program yang dibuka; tampil juga untuk program yang belum punya sheet peserta */}
       <CapaianPeserta program={program === ALL ? undefined : rekapProgramApi(program)} scope={program === ALL ? "semua program" : sheetLabel(program)} />
+
+      {isSugt && <SugtNilai api={sugtNilai} />}
     </div>
   );
 }
