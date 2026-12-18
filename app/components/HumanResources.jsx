@@ -133,6 +133,7 @@ export function HumanResourcesTable() {
   const [merging, setMerging] = useState(null);
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const [unitTyping, setUnitTyping] = useState(null); // { id, value }: unit diketik manual untuk satu baris
 
   // pilihan program = program yang sudah memakai nama SDM, lalu "Belum terlibat" untuk nama tanpa kegiatan
   const programs = PROGRAMS_AZ.filter((p) => members.some((m) => m.programs?.includes(p.api)));
@@ -163,6 +164,16 @@ export function HumanResourcesTable() {
   const setAffiliation = (m, affiliation) => run(m.id,
     () => api("/human-resources/member/" + m.id, { method: "PATCH", body: { name: m.name, affiliation } }),
     affiliation ? `Unit ${m.name}: ${affiliation}.` : `Unit ${m.name} dikosongkan.`);
+
+  function saveTypedUnit() {
+    const t = unitTyping;
+    if (!t) return;
+    setUnitTyping(null);
+    const m = members.find((x) => x.id === t.id);
+    const value = t.value.trim();
+    if (!m || !value || value === (m.affiliation || "")) return;
+    setAffiliation(m, value);
+  }
 
   async function remove(m) {
     const ok = await confirmAction({ title: "Hapus nama ini?", danger: true, confirmText: "Hapus", body: `"${m.name}" akan dihapus dari daftar ${m.position}.` });
@@ -272,12 +283,20 @@ export function HumanResourcesTable() {
                       )}
                     </td>
                     <td>{m.position}</td>
-                    <td>{canEdit ? (
+                    <td>{canEdit ? (unitTyping?.id === m.id ? (
+                      <input type="text" className="tb-select" aria-label={"Ketik unit untuk " + m.name} placeholder="Ketik nama unit, lalu Enter"
+                        value={unitTyping.value} autoFocus maxLength={100}
+                        onChange={(e) => setUnitTyping({ ...unitTyping, value: e.target.value })}
+                        onBlur={saveTypedUnit}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setUnitTyping(null); }} />
+                    ) : (
                       <select className="tb-select" value={m.affiliation || ""} disabled={busyId === m.id} aria-label={"Unit " + m.name}
-                        onChange={(e) => setAffiliation(m, e.target.value)}>
+                        onChange={(e) => e.target.value === LAINNYA ? setUnitTyping({ id: m.id, value: "" }) : setAffiliation(m, e.target.value)}>
                         <option value="">– belum diisi –</option>
                         {units.map((u) => <option key={u} value={u}>{u}</option>)}
+                        <option value={LAINNYA}>Lainnya (ketik manual)…</option>
                       </select>
+                    )
                     ) : m.affiliation || <span className="muted">–</span>}</td>
                     <td className="c-used">{!m.activityCount ? <span className="muted">Belum terlibat</span> : !m.activities ? `${fmtNum(m.activityCount)} kegiatan` : (
                       <>
@@ -335,21 +354,24 @@ function AddMembersSheet({ open, onClose, members, positions, defaultPosition })
   const [posCustom, setPosCustom] = useState("");
   const [text, setText] = useState("");
   const [affiliation, setAffiliation] = useState("");
+  const [unitCustom, setUnitCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const position = posSel === LAINNYA ? posCustom.trim() : posSel;
+  const unit = affiliation === LAINNYA ? unitCustom.trim() : affiliation;
   const count = splitPeople(text).length;
 
   useEffect(() => {
-    if (open) { setPosSel(defaultPosition); setPosCustom(""); setText(""); setAffiliation(""); setErr(""); }
+    if (open) { setPosSel(defaultPosition); setPosCustom(""); setText(""); setAffiliation(""); setUnitCustom(""); setErr(""); }
   }, [open]);
 
   async function save() {
     if (!position) return setErr("Ketik nama peran.");
     if (!count) return setErr("Isi minimal satu nama.");
+    if (affiliation === LAINNYA && !unit) return setErr("Ketik nama unit, atau pilih \"– belum diisi –\".");
     setBusy(true); setErr("");
     try {
-      const out = await addNames(position, text, members.filter((m) => sdmKey(m.position) === sdmKey(position)), affiliation);
+      const out = await addNames(position, text, members.filter((m) => sdmKey(m.position) === sdmKey(position)), unit);
       const fresh = out.filter((m) => m.isNew).length;
       toast(fresh === out.length ? `${fresh} nama ditambahkan ke ${position}.` : `${fresh} nama ditambahkan; ${out.length - fresh} sudah ada di ${position}.`);
       refreshMembers();
@@ -386,8 +408,14 @@ function AddMembersSheet({ open, onClose, members, positions, defaultPosition })
             <select value={affiliation} onChange={(e) => setAffiliation(e.target.value)}>
               <option value="">– belum diisi –</option>
               {unitsOf(members).map((u) => <option key={u} value={u}>{u}</option>)}
+              <option value={LAINNYA}>Lainnya (ketik manual)…</option>
             </select>
           </label>
+          {affiliation === LAINNYA && (
+            <label className="field"><span className="field-lab">Nama unit</span>
+              <input placeholder="mis. Direktorat Kemahasiswaan" maxLength={100} value={unitCustom} onChange={(e) => setUnitCustom(e.target.value)} />
+            </label>
+          )}
         </div>
         <label className="field">
           <span className="field-lab">Nama <span className="muted">({count} nama · pisahkan dengan Enter atau koma)</span></span>
