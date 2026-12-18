@@ -9,6 +9,7 @@ import {
 import { RekapPeserta } from "../../components/RekapPeserta.jsx";
 import { CapaianPeserta } from "../../components/CapaianPeserta.jsx";
 import { SugtNilai } from "../../components/SugtNilai.jsx";
+import { SIAP_NILAI_UJIAN, SiapNilaiUjian } from "../../components/SiapNilaiUjian.jsx";
 import { SugtPeserta } from "../../components/SugtPeserta.jsx";
 import { WitPeserta } from "../../components/WitPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
@@ -315,6 +316,8 @@ function PesertaPage() {
   // sheet Peserta_WIT berisi formulir pendaftaran (pendaftar, bukan peserta terpilih), jadi juga punya endpoint sendiri
   const isWit = noData && rekapProgramApi(program) === "wit";
   const wit = useApi("/dashboard/peserta/wit", undefined, { enabled: isWit });
+  // SIAP ITB: rata-rata tiap ujian -> nilai capaian kegiatan "Pengumuman Nilai Ujian" (diisi otomatis oleh backend)
+  const isSiap = !noData && rekapProgramApi(program) === "siap_itb";
   // tab tersimpan sudah tidak ada sheetnya -> kembali ke Semua program
   useEffect(() => {
     if (tabs.length && !tabs.includes(program)) openTab(ALL);
@@ -337,7 +340,9 @@ function PesertaPage() {
   return (
     <div className="page">
       <PageHead title="Peserta" sub="Data peserta, nilai, dan sebaran sekolah per program">
-        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra).then(() => invalidate("/dashboard/peserta/sugt/nilai/kegiatan")), isWit && wit.reload(extra)])} />
+        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra).then(() => invalidate("/dashboard/peserta/sugt/nilai/kegiatan")), isWit && wit.reload(extra)])
+          // sinkron nilai ujian SIAP berjalan di latar setelah sheet dibaca ulang -> tabelnya dimuat ulang sesudahnya
+          .then(() => isSiap && setTimeout(() => invalidate(SIAP_NILAI_UJIAN), 4000))} />
       </PageHead>
 
       {tabs.length > 0 && <ProgramTabs items={tabs.map((p) => [p, p === ALL ? "Semua program" : sheetLabel(p)])} value={program} onChange={openTab} />}
@@ -390,6 +395,7 @@ function PesertaPage() {
       <CapaianPeserta program={program === ALL ? undefined : rekapProgramApi(program)} scope={program === ALL ? "semua program" : sheetLabel(program)} />
 
       {isSugt && <SugtNilai api={sugtNilai} />}
+      {isSiap && <SiapNilaiUjian />}
     </div>
   );
 }
