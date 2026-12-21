@@ -134,6 +134,7 @@ export function HumanResourcesTable() {
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [unitTyping, setUnitTyping] = useState(null); // { id, value }: unit diketik manual untuk satu baris
+  const [roleTyping, setRoleTyping] = useState(null); // { id, value }: peran diketik manual untuk satu baris
 
   // pilihan program = program yang sudah memakai nama SDM, lalu "Belum terlibat" untuk nama tanpa kegiatan
   const programs = PROGRAMS_AZ.filter((p) => members.some((m) => m.programs?.includes(p.api)));
@@ -173,6 +174,33 @@ export function HumanResourcesTable() {
     const value = t.value.trim();
     if (!m || !value || value === (m.affiliation || "")) return;
     setAffiliation(m, value);
+  }
+
+  // pindah peran: di setiap kegiatannya nama ini ikut pindah ke peran baru; nama yang sama di peran baru digabung
+  async function changeRole(m, value) {
+    const position = positions.find((p) => sdmKey(p) === sdmKey(value)) || value.trim();
+    if (!position || sdmKey(position) === sdmKey(m.position)) return;
+    const twin = members.find((x) => x.id !== m.id && sdmKey(x.position) === sdmKey(position)
+      && [x.name, ...(x.aliases || [])].some((n) => sdmKey(n) === sdmKey(m.name)));
+    const ok = await confirmAction({
+      title: `Ubah peran jadi ${position}?`, confirmText: twin ? "Ubah & gabungkan" : "Ubah peran",
+      body: <>
+        "{m.name}" pindah dari <b>{m.position}</b> ke <b>{position}</b>
+        {m.activityCount > 0 ? `, termasuk di ${fmtNum(m.activityCount)} kegiatan yang mencatat namanya.` : "."}
+        {twin && <> Di {position} sudah ada "{twin.name}", jadi keduanya digabung menjadi satu nama.</>}
+      </>,
+    });
+    if (!ok) return;
+    run(m.id, () => api("/human-resources/member/" + m.id, { method: "PATCH", body: { name: m.name, position } }),
+      twin ? `${m.name} dipindah ke ${position} dan digabung dengan "${twin.name}".` : `Peran ${m.name} diubah menjadi ${position}.`);
+  }
+
+  function saveTypedRole() {
+    const t = roleTyping;
+    if (!t) return;
+    setRoleTyping(null);
+    const m = members.find((x) => x.id === t.id);
+    if (m && t.value.trim()) changeRole(m, t.value);
   }
 
   async function remove(m) {
@@ -282,7 +310,20 @@ export function HumanResourcesTable() {
                         </div>
                       )}
                     </td>
-                    <td>{m.position}</td>
+                    <td>{canEdit ? (roleTyping?.id === m.id ? (
+                      <input type="text" className="tb-select" aria-label={"Ketik peran untuk " + m.name} placeholder="Ketik nama peran, lalu Enter"
+                        value={roleTyping.value} autoFocus maxLength={100}
+                        onChange={(e) => setRoleTyping({ ...roleTyping, value: e.target.value })}
+                        onBlur={saveTypedRole}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setRoleTyping(null); }} />
+                    ) : (
+                      <select className="tb-select" value={positions.find((p) => sdmKey(p) === sdmKey(m.position)) ?? m.position} disabled={busyId === m.id} aria-label={"Peran " + m.name}
+                        onChange={(e) => e.target.value === LAINNYA ? setRoleTyping({ id: m.id, value: "" }) : changeRole(m, e.target.value)}>
+                        {(positions.some((p) => sdmKey(p) === sdmKey(m.position)) ? positions : [m.position, ...positions]).map((p) => <option key={p} value={p}>{p}</option>)}
+                        <option value={LAINNYA}>Lainnya (ketik manual)…</option>
+                      </select>
+                    )
+                    ) : m.position}</td>
                     <td>{canEdit ? (unitTyping?.id === m.id ? (
                       <input type="text" className="tb-select" aria-label={"Ketik unit untuk " + m.name} placeholder="Ketik nama unit, lalu Enter"
                         value={unitTyping.value} autoFocus maxLength={100}
