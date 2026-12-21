@@ -11,6 +11,7 @@ import { lastPerformed, ProgramProgress } from "../../components/ProgressSummary
 import { ErrorNote, PageHead, PageSkeleton, Pending, ProgramAbout } from "../../components/ui.jsx";
 import { activityStatus, ALL_PERIODS, canEditActivity, CURRENT_PERIOD, fmtDate, periodText, phaseLabel, programByKey, PROG_COLORS, setActivityPrograms } from "../../lib/format.js";
 import { RekapPeserta } from "../../components/RekapPeserta.jsx";
+import { ProgramIssueSummary } from "../../components/IssueSummary.jsx";
 import { SugtSummary } from "../../components/Sugt.jsx";
 import { PHASES } from "../../config.js";
 import { useAuthStore } from "../../stores/auth.js";
@@ -81,6 +82,7 @@ function ProgramPage({ loaderData }) {
         </Pending>
       )}
       <RekapPeserta program={program.api} programLabel={program.label} period={d?.period} />
+      <ProgramIssueSummary program={program} period={d?.period?.choice ?? period} />
       <ActivitiesTable fixedProgram={program.api} title={"Kegiatan " + program.label} />
     </div>
   );

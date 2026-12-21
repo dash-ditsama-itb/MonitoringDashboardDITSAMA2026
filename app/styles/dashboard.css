@@ -1311,3 +1311,4 @@ span.asp-lab{cursor:default}
 .isum-open-row:first-of-type{border-top:0}
 .isum-disclaimer{font-size:12px;color:var(--muted)}
 @container (max-width:460px){ .isum-tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.isum-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}

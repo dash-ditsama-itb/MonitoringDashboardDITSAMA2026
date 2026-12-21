@@ -3,20 +3,21 @@ import { api, errorText } from "../lib/api.js";
 import { fmtDate, fmtNum } from "../lib/format.js";
 import { toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
-import { LevelBadge, Sheet, Spinner } from "./ui.jsx";
+import { EmptyState, LevelBadge, SeeMore, Sheet, Spinner } from "./ui.jsx";
+import { useApi } from "../stores/data.js";
+import { InfoTip } from "./InfoTip.jsx";
 
 const LEVELS = [["high", "Tinggi"], ["medium", "Sedang"], ["low", "Rendah"]];
 // berapa kali bertanya lagi selama ringkasan program lain masih dibuat AI
 const MAX_POLLS = 20;
 
-// Ringkasan isu per program untuk isu yang sedang tampil (ikut filter dashboard).
+// Ringkasan AI untuk isu-isu ini, dikelompokkan per program; bertanya lagi selama ringkasan masih dibuat.
 // Angka, pihak, dan isu yang belum ditangani dihitung dari data; hanya kalimat ringkasannya ditulis AI.
 // Ringkasan disimpan di server per isi isu, jadi AI hanya dipanggil lagi kalau isunya berubah.
-export function IssueSummaries({ items, onOpenIssue }) {
+function useIssueSummary(items) {
   const ids = useMemo(() => items.map((i) => i.id), [items]);
   const key = ids.join(",");
   const [state, setState] = useState({ key: "", data: null, error: null });
-  const [open, setOpen] = useState(null); // program yang dibuka
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -40,10 +41,6 @@ export function IssueSummaries({ items, onOpenIssue }) {
     return () => { alive = false; clearTimeout(timer); };
   }, [key]);
 
-  if (!ids.length) return null;
-  const data = state.key === key ? state.data : null;
-  const programs = data?.programs || [];
-  const shown = open && programs.find((p) => p.program === open);
   const issuesOf = (program) => items.filter((i) => i.program === program);
 
   async function regenerate(program) {
@@ -58,14 +55,30 @@ export function IssueSummaries({ items, onOpenIssue }) {
     } finally { setBusy(false); }
   }
 
+  return {
+    data: state.key === key ? state.data : null,
+    error: state.key === key ? state.error : null,
+    busy, regenerate, issuesOf,
+  };
+}
+
+// kotak "Ringkasan per program" di kartu Isu & peringatan (halaman depan); klik program = rincian
+export function IssueSummaries({ items, onOpenIssue }) {
+  const { data, error, busy, regenerate, issuesOf } = useIssueSummary(items);
+  const [open, setOpen] = useState(null); // program yang dibuka
+
+  if (!items.length) return null;
+  const programs = data?.programs || [];
+  const shown = open && programs.find((p) => p.program === open);
+
   return (
     <div className="isum">
       <div className="isum-head">
         <span>Ringkasan per program</span>
         <span className="ai-tag" title="Kalimat ringkasan ditulis AI dari isu yang tercatat; angka dihitung langsung dari data">AI</span>
       </div>
-      {state.error && state.key === key ? (
-        <div className="isum-note">Ringkasan belum bisa dimuat. {errorText(state.error)}</div>
+      {error ? (
+        <div className="isum-note">Ringkasan belum bisa dimuat. {errorText(error)}</div>
       ) : !data ? (
         <div className="isum-note"><Spinner size={14} /> Menyiapkan ringkasan…</div>
       ) : programs.map((p) => {
@@ -105,7 +118,7 @@ export function IssueSummaries({ items, onOpenIssue }) {
   );
 }
 
-function ProgramSummary({ p, issues, pending, onOpenIssue }) {
+function ProgramSummary({ p, issues, pending, onOpenIssue, issueLimit }) {
   const maxParty = Math.max(1, ...p.parties.map((x) => x.count));
   return (
     <div className="isum-detail">
@@ -152,13 +165,67 @@ function ProgramSummary({ p, issues, pending, onOpenIssue }) {
 
       <section>
         <h3 className="isum-h">Semua isu {p.programLabel} ({fmtNum(issues.length)})</h3>
-        {issues.map((i) => (
+        <SeeMore items={issues} limit={issueLimit ?? issues.length} render={(i) => (
           <button type="button" key={i.id} className={"issue-row lv-" + i.level} onClick={() => onOpenIssue(i.id)}>
             <span className="issue-txt"><b>{i.name}</b><small>{i.activityName}{i.to ? " · " + i.to : ""}</small></span>
             <LevelBadge level={i.level} />
           </button>
-        ))}
+        )} />
       </section>
     </div>
+  );
+}
+
+// kartu ringkasan isu di halaman satu program (sebelum tabel Kegiatan); ikut periode yang dipilih di halaman itu
+export function ProgramIssueSummary({ program, period }) {
+  const { data: res, error: loadError } = useApi("/dashboard", { program: program.api, period });
+  const items = res?.data?.issues || [];
+  const { data, error, busy, regenerate } = useIssueSummary(items);
+  const [issue, setIssue] = useState(null);
+  const p = data?.programs.find((x) => x.program === program.api);
+  const highOpen = p ? p.unhandled.filter((u) => u.level === "high").length : 0;
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2 className="card-title with-info">Ringkasan isu {program.label} <span className="ai-tag">AI</span><InfoTip k="issues" /></h2>
+          <div className="card-sub">
+            {!res ? "Memuat isu…" : items.length ? `${fmtNum(items.length)} isu tercatat` : "Tidak ada isu tercatat"}
+            {p?.ai && ` · ringkasan dibuat ${fmtDate(p.ai.generatedAt)}`}
+          </div>
+        </div>
+        {highOpen > 0 && <span className="isum-alert"><Icon name="alert" size={13} />{highOpen} tinggi belum ditangani</span>}
+      </div>
+      {loadError ? <div className="isum-note">Isu belum bisa dimuat. {errorText(loadError)}</div>
+        : !res ? <div className="isum-note"><Spinner size={14} /> Memuat isu…</div>
+        : !items.length ? <EmptyState icon="checkCircle" title="Belum ada isu tercatat">Isu yang diisi PIC di form kegiatan program ini akan diringkas di sini.</EmptyState>
+        : error ? <div className="isum-note">Ringkasan belum bisa dimuat. {errorText(error)}</div>
+        : !p ? <div className="isum-note"><Spinner size={14} /> Menyiapkan ringkasan…</div>
+        : (
+          <>
+            <ProgramSummary p={p} issues={items} issueLimit={4} pending={!p.ai && data.aiAvailable && data.pending > 0}
+              onOpenIssue={(id) => setIssue(items.find((i) => i.id === id) || null)} />
+            <div className="isum-foot">
+              <span className="isum-disclaimer">Ringkasan dibuat AI dan bisa keliru. Cek isu aslinya.</span>
+              {data.aiAvailable && (
+                <button type="button" className="btn" onClick={() => regenerate(program.api)} disabled={busy}>
+                  {busy ? <Spinner /> : <Icon name="refresh" size={15} />}Perbarui ringkasan
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      <Sheet open={!!issue} onClose={() => setIssue(null)} title={issue?.name} sub={issue && <span className="detail-sub"><LevelBadge level={issue.level} /></span>}>
+        {issue && (
+          <dl className="facts">
+            <div><dt>Kegiatan</dt><dd>{issue.activityName}</dd></div>
+            <div><dt>PIC</dt><dd>{issue.pic || "–"}</dd></div>
+            <div><dt>Dengan pihak</dt><dd>{issue.to || "–"}</dd></div>
+            <div><dt>Penanganan</dt><dd>{issue.problemSolving || "–"}</dd></div>
+          </dl>
+        )}
+      </Sheet>
+    </section>
   );
 }
