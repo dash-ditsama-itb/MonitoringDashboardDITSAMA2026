@@ -5,6 +5,7 @@ import { ChartCanvas } from "../../components/ChartCanvas.jsx";
 import { Gantt } from "../../components/Gantt.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { InfoTip } from "../../components/InfoTip.jsx";
+import { IssueSummaries } from "../../components/IssueSummary.jsx";
 import {
   isProgramDone, lastPerformed, Performance, ProgramProgress, programStatus, ProgressSummary,
 } from "../../components/ProgressSummary.jsx";
@@ -233,6 +234,7 @@ function Issues({ items }) {
         <div><h2 className="card-title with-info">Isu &amp; peringatan<InfoTip k="issues" /></h2><div className="card-sub">{items.length ? `${items.length} isu tercatat, terberat di atas` : "Tidak ada isu tercatat"}</div></div>
         <div className="lv-counts">{["high", "medium", "low"].map((l) => counts[l] ? <span key={l} className={"level lv-" + l}>{counts[l]}</span> : null)}</div>
       </div>
+      <IssueSummaries items={items} onOpenIssue={setOpen} />
       {!items.length ? <EmptyState icon="checkCircle" title="Semua kegiatan berjalan tanpa isu" /> : (
         <SeeMore items={items} limit={4} render={(i) => (
           <button type="button" key={i.id} className={"issue-row lv-" + i.level} onClick={() => setOpen(i)}>

@@ -177,7 +177,7 @@ export const KPI = {
   issues: {
     title: "Isu & peringatan",
     arti: "Masalah yang dicatat PIC pada kegiatan, diurutkan dari level tertinggi.",
-    rumus: "Diambil dari isu yang diisi di form kegiatan dan ikut semua filter.",
+    rumus: "Diambil dari isu yang diisi di form kegiatan dan ikut semua filter. Ringkasan per program ditulis AI dari kolom isu, pihak, dan penanganan; jumlah isu, pihak, dan isu yang belum ditangani dihitung langsung dari data.",
     skor: [["Tinggi (High)", "masalah berat"], ["Sedang (Medium)", "masalah sedang"], ["Rendah (Low)", "masalah ringan"]],
   },
   ongoing: {
