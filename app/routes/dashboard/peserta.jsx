@@ -75,7 +75,7 @@ function KpiRow({ d, scope, all }) {
   const lab = (t) => <>{t}<span className="kpi-prog">{scope}</span></>;
   const items = [
     <Kpi key="tot" label={lab("Total peserta")} icon="users" value={fmtNum(d.kpi.totalParticipants)}
-      hint={all ? `terdata per nama di ${d.filterOptions.programs.length} program; SUGT (jumlah per sekolah), WIT (pendaftar), dan program tanpa sheet tidak ikut dihitung` : undefined} />,
+      hint={all ? `terdata per nama di ${d.filterOptions.programs.length} program; SUGT (jumlah per sekolah) dan program tanpa sheet tidak ikut dihitung` : undefined} />,
     ...roles.map((r) => <Kpi key={"role-" + r.name} label={lab(r.name)} icon="user" value={fmtNum(r.count)}
       hint={prof.fields.find((f) => f.roles.length === 1 && f.roles[0].name === r.name)?.name} />),
     <Kpi key="prov" label={lab("Provinsi")} value={fmtNum(d.kpi.totalProvinces)} icon="pin" />,
@@ -313,8 +313,8 @@ function PesertaPage() {
   const sugt = useApi("/dashboard/peserta/sugt", undefined, { enabled: isSugt });
   // nilai per sekolah (sheet Peserta_SUGT_Nilai): bagian tersendiri di bawah Capaian peserta
   const sugtNilai = useApi("/dashboard/peserta/sugt/nilai", undefined, { enabled: isSugt });
-  // sheet Peserta_WIT berisi formulir pendaftaran (pendaftar, bukan peserta terpilih), jadi juga punya endpoint sendiri
-  const isWit = noData && rekapProgramApi(program) === "wit";
+  // sheet Peserta_WIT = formulir WIT: tampilannya sendiri, juga saat pesertanya ikut dihitung di Semua program
+  const isWit = rekapProgramApi(program) === "wit";
   const wit = useApi("/dashboard/peserta/wit", undefined, { enabled: isWit });
   // SIAP ITB: rata-rata tiap ujian -> nilai capaian kegiatan "Pengumuman Nilai Ujian" (diisi otomatis oleh backend)
   const isSiap = !noData && rekapProgramApi(program) === "siap_itb";
