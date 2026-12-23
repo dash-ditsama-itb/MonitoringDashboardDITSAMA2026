@@ -76,8 +76,8 @@ function DosenPage() {
 
       {daily ? (
         <Pending busy={loading}>
-          <SectionHead icon="message" title={`Umpan balik ${program} per hari`}
-            sub={`Formulir umpan balik peserta tiap hari pelatihan · skala 1–${daily.scale}`} />
+          <SectionHead icon="message" title={`Umpan balik ${program} per ${daily.unit || "hari"}`}
+            sub={`Formulir umpan balik peserta tiap ${daily.unit === "pertemuan" ? "pertemuan, per kelas tematik" : "hari pelatihan"} · skala 1–${daily.scale}`} />
           <DailyFormFeedback form={daily} />
           <SectionHead icon="trend" title="Dibandingkan program lain" sub="Skor umpan balik tiap program, skala 100" />
           <ProgramFeedback d={d} program={program} />
