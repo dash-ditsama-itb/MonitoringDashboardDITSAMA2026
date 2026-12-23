@@ -12,6 +12,7 @@ import { SugtNilai } from "../../components/SugtNilai.jsx";
 import { SIAP_NILAI_UJIAN, SiapNilaiUjian } from "../../components/SiapNilaiUjian.jsx";
 import { SugtPeserta } from "../../components/SugtPeserta.jsx";
 import { WitPeserta } from "../../components/WitPeserta.jsx";
+import { MaungPeserta } from "../../components/MaungPeserta.jsx";
 import { PROGRAMS, REKAP_PESERTA } from "../../config.js";
 import { byLabel, fmtNum, fmtScore, programLabel, withoutAll } from "../../lib/format.js";
 import { invalidate, useApi } from "../../stores/data.js";
@@ -316,6 +317,9 @@ function PesertaPage() {
   // sheet Peserta_WIT = formulir WIT: tampilannya sendiri, juga saat pesertanya ikut dihitung di Semua program
   const isWit = rekapProgramApi(program) === "wit";
   const wit = useApi("/dashboard/peserta/wit", undefined, { enabled: isWit });
+  // sheet Peserta_Maung = kehadiran guru per sesi asesmen: tampilannya sendiri
+  const isMaung = rekapProgramApi(program) === "maung";
+  const maung = useApi("/dashboard/peserta/maung", undefined, { enabled: isMaung });
   // SIAP ITB: rata-rata tiap ujian -> nilai capaian kegiatan "Pengumuman Nilai Ujian" (diisi otomatis oleh backend)
   const isSiap = !noData && rekapProgramApi(program) === "siap_itb";
   // tab tersimpan sudah tidak ada sheetnya -> kembali ke Semua program
@@ -335,12 +339,12 @@ function PesertaPage() {
   // gabungan semua program: bagian nilai (rata-rata, indeks, peringkat) tidak ditampilkan karena ujian tiap program berbeda
   const all = dataProgram.current === ALL;
   const scope = all ? "semua program" : sheetLabel(dataProgram.current);
-  const wilayah = useWilayah(d, query, all);
+  const wilayah = useWilayah(d, query, all || isWit || isMaung);
 
   return (
     <div className="page">
       <PageHead title="Peserta" sub="Data peserta, nilai, dan sebaran sekolah per program">
-        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra).then(() => invalidate("/dashboard/peserta/sugt/nilai/kegiatan")), isWit && wit.reload(extra)])
+        <RefreshButton reload={(extra) => Promise.all([dash.reload(extra), isSugt && sugt.reload(extra), isSugt && sugtNilai.reload(extra).then(() => invalidate("/dashboard/peserta/sugt/nilai/kegiatan")), isWit && wit.reload(extra), isMaung && maung.reload(extra)])
           // sinkron nilai ujian SIAP berjalan di latar setelah sheet dibaca ulang -> tabelnya dimuat ulang sesudahnya
           .then(() => isSiap && setTimeout(() => invalidate(SIAP_NILAI_UJIAN), 4000))} />
       </PageHead>
@@ -350,7 +354,7 @@ function PesertaPage() {
 
       <RekapPeserta highlight={program === ALL ? undefined : rekapProgramApi(program)} highlightLabel={program === ALL ? undefined : sheetLabel(program)} scope="semua program" />
 
-      {isSugt ? <SugtPeserta api={sugt} /> : isWit ? <WitPeserta api={wit} /> : noData ? (
+      {isSugt ? <SugtPeserta api={sugt} /> : isWit ? <WitPeserta api={wit} /> : isMaung ? <MaungPeserta api={maung} /> : noData ? (
         <section className="card">
           <EmptyState icon="users" title={`Belum ada data peserta ${sheetLabel(program)}`}>
             Data tampil otomatis setelah sheet peserta {sheetLabel(program)} ditambahkan ke spreadsheet peserta.

@@ -1330,3 +1330,8 @@ span.asp-lab{cursor:default}
 .wit-qa{margin:10px 0 0;display:grid;gap:12px}
 .wit-qa dt{font-size:12.5px;color:var(--muted)}
 .wit-qa dd{margin:2px 0 0;font-weight:600}
+/* MAUNG: kehadiran guru per sesi asesmen */
+.maung-tools{margin:0 0 12px}
+.maung-att{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.maung-att.ok svg{color:var(--ok)}
+.maung-att.no{color:var(--crit-ink);font-weight:600}
