@@ -990,6 +990,8 @@ span.asp-lab{cursor:default}
 .daily-cmts .quote{margin:0}
 .daily-cmts figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .daily-more{margin-top:10px}
+.daily-best{margin-left:8px}
+.daily-tbl tbody tr.sel td{background:var(--subtle)}
 .quote{margin:0 0 10px;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
 .quote blockquote{margin:0;font-size:13.5px;line-height:1.55;color:var(--ink)}
 .quote figcaption{font-size:12px;color:var(--muted);margin-top:5px}
