@@ -19,13 +19,13 @@ const NO_NAME = "(nama tidak diisi)";
 // hanya nama (dan kelas) yang terisi: tidak dihitung di persentase jawaban
 const hasForm = (r) => r.topics.length > 0 || !!r.school;
 // 2.704 dari 2.705 ditulis 99,9%, bukan dibulatkan jadi 100%
-const pct = (n, total) => total ? Math.min(n / total * 100, n < total ? 99.9 : 100).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "%" : "–";
+export const pct = (n, total) => total ? Math.min(n / total * 100, n < total ? 99.9 : 100).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + "%" : "–";
 // "Belajar Serasa Bermain: Pengantar Gamifikasi Pendidikan" -> bagian depannya cukup untuk kolom sempit
 const shortTopic = (t) => String(t || "").split(":")[0];
 const order = (list) => (name) => { const i = list.findIndex((x) => name.startsWith(x)); return i < 0 ? list.length : i; };
 
 /** [nama, jumlah orang][]; pick boleh mengembalikan beberapa nilai (mis. dua jenjang) untuk satu orang. */
-function count(rows, pick) {
+export function count(rows, pick) {
   const m = new Map();
   for (const r of rows) for (const v of new Set([pick(r)].flat())) if (v !== "" && v != null) m.set(v, (m.get(v) || 0) + 1);
   return [...m].sort((a, b) => b[1] - a[1] || byLabel((x) => x[0])(a, b));
@@ -48,7 +48,7 @@ const endLabels = {
 };
 
 /** Batang mendatar; series = [nama, angka[], warna][]. */
-const bars = (labels, series, total) => ({
+export const bars = (labels, series, total) => ({
   type: "bar",
   plugins: [endLabels],
   data: { labels, datasets: series.map(([label, data, color]) => ({ label, data, backgroundColor: color, borderRadius: 4, maxBarThickness: 20 })) },
