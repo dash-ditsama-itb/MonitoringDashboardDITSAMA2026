@@ -14,10 +14,10 @@ const ASPECT_COL = ["#204074", "#3a6db0", "#E08A2E", "#16A34A", "#9B5DE5", "#0EA
 const DIST_COL = ["#C2410C", "#E8862B", "#9EC1E6", "#204074", "#16A34A"];   // nilai 1..skala
 const PAGE = 30;
 
-const num2 = (v) => (v == null ? "–" : Number(v).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-const num1 = (v) => (v == null ? "–" : Number(v).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+export const num2 = (v) => (v == null ? "–" : Number(v).toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+export const num1 = (v) => (v == null ? "–" : Number(v).toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 // nada nilai relatif terhadap skala (3,5 dari 4 = 87,5%)
-const toneOf = (v, scale) => { const p = (v / scale) * 100; return p >= 87.5 ? "ok" : p >= 75 ? "" : p >= 62.5 ? "warn" : "crit"; };
+export const toneOf = (v, scale) => { const p = (v / scale) * 100; return p >= 87.5 ? "ok" : p >= 75 ? "" : p >= 62.5 ? "warn" : "crit"; };
 const shortDate = (s) => String(s || "").replace(/\s+\d{4}$/, "");
 const isMeeting = (form) => form.unit === "pertemuan";
 const unitOf = (form) => (isMeeting(form) ? "pertemuan" : "hari");
@@ -134,7 +134,7 @@ function GroupTable({ form, day, group, onSelect }) {
   );
 }
 
-function AspectRows({ aspects, scale }) {
+export function AspectRows({ aspects, scale }) {
   return (
     <ul className="daily-asp">
       {aspects.map((a) => {

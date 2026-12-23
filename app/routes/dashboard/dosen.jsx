@@ -3,6 +3,7 @@ import { ChartCanvas } from "../../components/ChartCanvas.jsx";
 import { DailyFormFeedback } from "../../components/DailyFormFeedback.jsx";
 import { ACCESS, RequireAccess } from "../../components/Access.jsx";
 import { Icon } from "../../components/Icon.jsx";
+import { SurveyFeedback } from "../../components/SurveyFeedback.jsx";
 import { SugtFeedbackGroups } from "../../components/SugtOnlineFeedback.jsx";
 import { sugtFeedback, sugtRatedAspects } from "../../components/Sugt.jsx";
 import {
@@ -53,6 +54,8 @@ function DosenPage() {
   const noData = savedProgs.length > 0 && !savedProgs.includes(program);
   // formulir harian tanpa nama narasumber (mis. MAUNG STEMBA): ringkasan per hari, aspek, dan komentar
   const daily = d?.dailyForms?.find((f) => f.program.toLowerCase() === program.toLowerCase());
+  // satu formulir untuk seluruh program (MAUNG): nilai per bagian dan jawaban tertulis
+  const survey = d?.surveyForms?.find((f) => f.program.toLowerCase() === program.toLowerCase());
   const select = (key) => patch("dsn", { sel: key });
   const openTab = (p) => patch("dsn", { ...Object.fromEntries(FILTER_BAR.map(([k]) => [k, ALL])), program: p, sel: "", search: "" });
   const active = FILTER_BAR.some(([k]) => ui[k] !== ALL) || ui.minResp !== "1";
@@ -79,6 +82,13 @@ function DosenPage() {
           <SectionHead icon="message" title={`Umpan balik ${program} per ${daily.unit || "hari"}`}
             sub={`Formulir umpan balik peserta tiap ${daily.unit === "pertemuan" ? "pertemuan, per kelas tematik" : "hari pelatihan"} · skala 1–${daily.scale}`} />
           <DailyFormFeedback form={daily} />
+          <SectionHead icon="trend" title="Dibandingkan program lain" sub="Skor umpan balik tiap program, skala 100" />
+          <ProgramFeedback d={d} program={program} />
+        </Pending>
+      ) : survey ? (
+        <Pending busy={loading}>
+          <SectionHead icon="message" title={`Umpan balik ${program}`} sub={`Formulir umpan balik peserta asesmen · skala 1–${survey.scale}`} />
+          <SurveyFeedback form={survey} />
           <SectionHead icon="trend" title="Dibandingkan program lain" sub="Skor umpan balik tiap program, skala 100" />
           <ProgramFeedback d={d} program={program} />
         </Pending>

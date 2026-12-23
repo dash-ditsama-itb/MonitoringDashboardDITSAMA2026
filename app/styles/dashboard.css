@@ -990,6 +990,9 @@ span.asp-lab{cursor:default}
 .daily-cmts .quote{margin:0}
 .daily-cmts figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .daily-more{margin-top:10px}
+.survey-top{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.survey-top li{display:flex;flex-direction:column;gap:6px}
+.survey-top .daily-asp-top{font-weight:600}
 .daily-best{margin-left:8px}
 .daily-tbl tbody tr.sel td{background:var(--subtle)}
 .quote{margin:0 0 10px;background:var(--subtle);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
