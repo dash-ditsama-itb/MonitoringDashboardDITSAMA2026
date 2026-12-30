@@ -26,7 +26,7 @@ export function FinanceSheet() {
       const { data } = await api("/financial/sheet-sync", { method: "POST" });
       setResult(data);
       refreshFinance();
-      toast(data.notes.length ? "Sinkron selesai, ada catatan yang perlu dicek." : "Sinkron selesai.");
+      toast(data.running ? "Sinkron masih berjalan di spreadsheet." : data.notes.length ? "Sinkron selesai, ada catatan yang perlu dicek." : "Sinkron selesai.");
     } catch (e) { toast(errorText(e), "err"); }
     finally { setSyncing(false); }
   }
@@ -57,10 +57,12 @@ export function FinanceSheet() {
         </div>
       </div>
       <div role="status">
-        {syncing && <p className="hint">Menyamakan data dengan spreadsheet, bisa sampai satu menit. Jangan mengetik di spreadsheet dulu.</p>}
+        {syncing && <p className="hint">Menyamakan data dengan spreadsheet, bisa beberapa menit. Jangan mengetik di spreadsheet dulu.</p>}
         {result && (
           <div className="hint">
-            Disinkronkan pukul {new Date(result.syncedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}.
+            {result.running
+              ? "Sinkron masih berjalan di spreadsheet. Tunggu sekitar 3 menit, lalu muat ulang halaman ini dan cek tab Log Sinkron di spreadsheet."
+              : `Disinkronkan pukul ${new Date(result.syncedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}.`}
             {result.notes.length > 0 && <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{result.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </div>
         )}
