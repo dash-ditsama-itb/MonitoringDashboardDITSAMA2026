@@ -76,6 +76,10 @@ const MESSAGES = {
   "Failed to upload photo.": "Gagal mengunggah foto. Coba lagi.",
   "Photo not found.": "Foto tidak ditemukan (mungkin sudah dihapus). Muat ulang halaman.",
   "Lecturer not found.": "Dosen tidak ditemukan untuk filter ini.",
+  "Service not found.": "Layanan tidak ditemukan (mungkin sudah dihapus). Muat ulang halaman.",
+  "Monitored services cannot be deleted.": "Layanan yang dipantau otomatis tidak bisa dihapus.",
+  "Service has no due date.": "Isi dulu jatuh tempo layanan ini sebelum mencatat pembayaran.",
+  "Service payment was already recorded.": "Pembayaran ini sudah dicatat sebelumnya. Periksa jatuh tempo terbarunya.",
   "Something went wrong": "Terjadi kesalahan di server. Coba lagi sebentar lagi.",
   "Finance sheet sync is not configured.": "Tombol sinkron belum tersambung ke spreadsheet. Hubungi Administrator.",
   "Finance sheet sync is already running.": "Sinkron lain sedang berjalan. Tunggu sebentar lalu coba lagi.",
@@ -111,7 +115,7 @@ const FIELD_LABELS = {
   newPassword: "Password baru", program: "Program", date: "Tanggal", pksValue: "Nilai PKS",
   submissionValue: "Nilai pengajuan", achievementValue: "Nilai capaian", feedback: "Umpan balik",
   participants: "Peserta", humanResources: "SDM", memberIds: "Nama SDM", targetMemberId: "Nama tujuan", issues: "Isu", sk: "File SK", pic: "PIC", location: "Lokasi", period: "Periode",
-  section: "Bagian", title: "Judul laporan", url: "Link Power BI", html: "Isi halaman (HTML)", photo: "Foto", affiliation: "Unit",
+  section: "Bagian", title: "Judul laporan", url: "Link Power BI", html: "Isi halaman (HTML)", photo: "Foto", affiliation: "Unit", cost: "Biaya", dueDate: "Jatuh tempo", paidAt: "Tanggal bayar", amount: "Jumlah",
 };
 
 function readableMessage(body, status, retryAfter) {

@@ -1,4 +1,4 @@
-// Pengaturan Akun (akses Administrator): pengguna (beri/cabut akses, undang, hapus), peran beserta grant-nya, dan program kegiatan.
+// Pengaturan Akun (akses Administrator): pengguna (beri/cabut akses, undang, hapus), peran beserta grant-nya, program kegiatan, dan layanan (software) yang dipakai dashboard.
 // Akun & peran Super Admin hanya bisa diubah oleh Super Admin.
 import { useEffect, useState } from "react";
 import { GRANTS } from "../config.js";
@@ -8,6 +8,7 @@ import { useAuthStore } from "../stores/auth.js";
 import { invalidate, useApi } from "../stores/data.js";
 import { confirmAction, toast } from "./feedback.jsx";
 import { Icon } from "./Icon.jsx";
+import { ServicesPanel } from "./Services.jsx";
 import { EmptyState, ErrorNote, SearchInput, Segmented, Sheet, SortTh, Spinner, TableSkeleton, usePending } from "./ui.jsx";
 
 const ALL = "Semua";
@@ -52,8 +53,8 @@ export function AccountSettings() {
   const [tab, setTab] = useState("users");
   return (
     <>
-      <Segmented label="Bagian Pengaturan Akun" value={tab} onChange={setTab} options={[["users", "Pengguna"], ["roles", "Peran"], ["programs", "Program"]]} />
-      {tab === "users" ? <UsersTable /> : tab === "roles" ? <RolesTable /> : <ProgramsTable />}
+      <Segmented label="Bagian Pengaturan Akun" value={tab} onChange={setTab} options={[["users", "Pengguna"], ["roles", "Peran"], ["programs", "Program"], ["services", "Layanan"]]} />
+      {tab === "users" ? <UsersTable /> : tab === "roles" ? <RolesTable /> : tab === "programs" ? <ProgramsTable /> : <ServicesPanel />}
     </>
   );
 }

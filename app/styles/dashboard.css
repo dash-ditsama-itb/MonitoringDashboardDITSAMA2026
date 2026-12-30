@@ -1338,3 +1338,18 @@ span.asp-lab{cursor:default}
 .maung-att{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .maung-att.ok svg{color:var(--ok)}
 .maung-att.no{color:var(--crit-ink);font-weight:600}
+/* Pengaturan Akun > Layanan */
+.kpi-row.svc-kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
+.svc{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;min-width:0}
+.svc.busy{opacity:.5;pointer-events:none}
+.svc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.svc-head h3{margin:0;font-size:15px;font-weight:700;color:var(--navy);overflow-wrap:anywhere}
+.svc-metric{display:grid;gap:5px;font-size:13px}
+.svc-metric>div{display:flex;justify-content:space-between;gap:10px}
+.svc-facts{margin:0;display:grid;gap:7px;font-size:13px}
+.svc-facts>div{display:flex;justify-content:space-between;gap:12px}
+.svc-facts dt{color:var(--muted);flex:0 0 auto}
+.svc-facts dd{margin:0;text-align:right;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.svc-note{margin:0;font-size:12.5px;color:var(--ink-2);white-space:pre-line;overflow-wrap:anywhere}
+.svc-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
