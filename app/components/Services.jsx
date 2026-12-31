@@ -10,7 +10,10 @@ import { Bar, EmptyState, ErrorNote, Kpi, SelectField, Sheet, SkeletonCard, Spin
 
 const CYCLES = [["free", "Gratis"], ["monthly", "Per bulan"], ["yearly", "Per tahun"]];
 const CURRENCIES = [["USD", "US$ (dolar)"], ["IDR", "Rp (rupiah)"]];
-const METRICS = { compute: ["Jam pemakaian", "jam"], storage: ["Penyimpanan", "GB"], transfer: ["Transfer data", "GB"], requests: ["Permintaan AI hari ini", "permintaan"] };
+const METRICS = { compute: ["Jam pemakaian", "jam"], storage: ["Penyimpanan", "GB"], transfer: ["Transfer data", "GB"], requests: ["Permintaan AI hari ini", "permintaan"],
+  memory: ["Memori server", "GB-jam"], invocations: ["Panggilan server", "kali"], webRequests: ["Permintaan web", "kali"] };
+// keadaan bagian Claude menurut status.claude.com
+const HEALTH = { operational: "Normal", degraded_performance: "Melambat", partial_outage: "Gangguan sebagian", major_outage: "Gangguan", under_maintenance: "Pemeliharaan" };
 const DEPLOYMENTS = { web: "Versi web terakhir", server: "Versi server terakhir" };
 const DEPLOY_STATE = { READY: "Berhasil", ERROR: "Gagal", CANCELED: "Dibatalkan", BLOCKED: "Tertahan" };
 const WARN_DAYS = 7, WARN_PCT = 80, CRIT_PCT = 95;
@@ -34,11 +37,12 @@ function serviceState(s, monitoring) {
   const auto = s.provider && monitoring[s.provider];
   if (auto?.status === "off") states.push(["idle", "Belum tersambung"]);
   if (auto?.status === "error") states.push(["warn", "Tidak terbaca"]);
-  if (auto?.metrics) {
+  if (auto?.metrics?.length) {
     const top = Math.max(...auto.metrics.map(usedPct));
     if (top >= 100) states.push(["crit", "Kuota habis"]);
     else if (top >= WARN_PCT) states.push([pctTone(top), "Kuota hampir habis"]);
   }
+  if (auto?.components?.some((c) => c.status !== "operational")) states.push(["warn", "Layanan terganggu"]);
   if (auto?.site && !auto.site.ok) states.push(["crit", "Web tidak bisa dibuka"]);
   if (auto?.deployments?.some((d) => d.state === "ERROR")) states.push(["warn", "Versi terakhir gagal"]);
   if (paid(s)) {
@@ -101,6 +105,7 @@ export function ServicesPanel() {
   const states = new Map(d.services.map((s) => [s.id, serviceState(s, d.monitoring)]));
   const alerts = d.services.filter((s) => RANK[states.get(s.id)[0]] >= RANK.warn);
   const next = d.services.filter((s) => paid(s) && s.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const watched = [d.monitoring.vercel?.usage === "ok" && "kuota Vercel", d.monitoring.neon && !onUsage(d.monitoring.neon) && "kuota Neon", "penyimpanan berkas"].filter(Boolean);
   const usage = d.services.filter((s) => onUsage(d.monitoring[s.provider])).map((s) => s.name);
   const paidCount = d.services.filter((s) => paid(s) || usage.includes(s.name)).length;
 
@@ -120,7 +125,7 @@ export function ServicesPanel() {
         <div className="card-head">
           <div><h2 className="card-title">Layanan yang dipakai dashboard</h2>
             <div className="card-sub">{d.remindersActive
-              ? `Administrator menerima email 7 hari dan 1 hari sebelum jatuh tempo, serta saat ${onUsage(d.monitoring.neon) ? "" : "kuota Neon atau "}penyimpanan berkas mencapai 80% dan 95%.`
+              ? `Administrator menerima email 7 hari dan 1 hari sebelum jatuh tempo, serta saat ${watched.join(", ").replace(/, (?=[^,]*$)/, " atau ")} mencapai 80% dan 95%.`
               : "Pengingat email belum aktif: CRON_SECRET belum diisi di Vercel."}</div></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn btn-sm" onClick={() => reload()} disabled={loading}>{loading ? <Spinner /> : <Icon name="refresh" size={15} />}Muat ulang</button>
@@ -153,7 +158,7 @@ function ServiceCard({ s, state: [tone, label], auto, busy, onEdit, onPay, onRem
         <div><h3>{s.name}</h3><div className="card-sub">{[s.purpose, (auto?.plan || s.plan) && `paket ${auto?.plan || s.plan}`].filter(Boolean).join(", ") || "–"}</div></div>
         <span className={"pill " + tone}>{label}</span>
       </div>
-      {auto?.status === "ok" && auto.metrics?.map((m) => {
+      {auto?.status === "ok" && auto.metrics?.filter((m) => METRICS[m.key]).map((m) => {
         const [name, unit] = METRICS[m.key];
         return (
           <div className="svc-metric" key={m.key}>
@@ -172,27 +177,30 @@ function ServiceCard({ s, state: [tone, label], auto, busy, onEdit, onPay, onRem
         {auto?.measuredAt && <div><dt>Terakhir terbaca</dt><dd>{fmtDateTime(auto.measuredAt)}</dd></div>}
         {auto?.files != null && <div><dt>Berkas tersimpan</dt><dd>{num(auto.files)} berkas</dd></div>}
         {auto?.host && <div><dt>Tempat penyimpanan</dt><dd>{auto.host}</dd></div>}
+        {auto?.components !== undefined && !auto.components?.length && <div><dt>Status layanan</dt><dd>Tidak terbaca</dd></div>}
+        {auto?.components?.map((c) => <div key={c.name}><dt>Status {c.name}</dt><dd>{HEALTH[c.status] || c.status}</dd></div>)}
         {auto?.site && <div><dt>Web dashboard</dt><dd>{auto.site.ok ? `Bisa dibuka (${num(auto.site.ms / 1000)} detik)` : "Tidak bisa dibuka"}</dd></div>}
         {auto?.site && <div><dt>Server dashboard</dt><dd>Berjalan</dd></div>}
         {auto?.resetsAt && <div><dt>{onUsage(auto) ? "Periode tagihan berakhir" : "Kuota pulih"}</dt><dd>{fmtDate(auto.resetsAt)}</dd></div>}
         {auto?.deployments?.map((x) => (
           <div key={x.key}><dt>{DEPLOYMENTS[x.key]}</dt><dd>{x.state ? `${DEPLOY_STATE[x.state] || "Sedang diproses"}, ${fmtDateTime(x.createdAt)}` : "–"}</dd></div>
         ))}
-        {paid(s) && <div><dt>Jatuh tempo</dt><dd>{s.dueDate ? `${fmtDate(s.dueDate)} (${daysText(daysFromToday(s.dueDate)).toLowerCase()})` : "Belum diisi"}</dd></div>}
+        {paid(s) && <div><dt>{s.autoRenewed ? "Diperpanjang otomatis" : "Jatuh tempo"}</dt><dd>{s.dueDate ? `${fmtDate(s.dueDate)} (${daysText(daysFromToday(s.dueDate)).toLowerCase()})` : "Belum diisi"}</dd></div>}
         <div><dt>Biaya</dt><dd>{onUsage(auto) ? `Sesuai pemakaian, sekitar ${money(auto.estimatedCost, "USD")} periode ini` : !paid(s) ? "Gratis" : s.cost ? `${money(s.cost, s.currency)} ${cycle}` : "Belum diisi"}</dd></div>
         <div><dt>Penanggung jawab</dt><dd>{s.pic || "Belum diisi"}</dd></div>
       </dl>
       {s.note && <p className="svc-note">{s.note}</p>}
-      {auto?.site && <p className="hint">Vercel tidak menyediakan data pemakaian untuk paket ini. Cek kuotanya di situs Vercel, menu Usage.</p>}
+      {auto?.site && <p className="hint">{auto.usage === "ok" ? "Pemakaian 30 hari terakhir. Waktu CPU (batas 4 jam) tidak bisa dibaca otomatis, cek di situs Vercel, menu Usage." : auto.usage === "error" ? "Pemakaian gagal dibaca. Kunci aksesnya mungkin kedaluwarsa. Cek di situs Vercel, menu Usage." : "Pemakaian belum terbaca karena kunci akses Vercel belum dipasang."}</p>}
+      {s.autoRenewed && <p className="hint">{paid(s) && !s.dueDate ? "Isi paket, biaya, dan tanggal perpanjangan sekali saja lewat tombol pensil. " : ""}Tanggalnya maju sendiri setiap {s.cycle === "yearly" ? "tahun" : "bulan"}. Sisa kuota hanya bisa dilihat di Claude, menu Settings, Usage.</p>}
       {!s.provider && <p className="hint">{paid(s) && !s.dueDate ? "Isi paket, biaya, dan jatuh tempo lewat tombol pensil. " : ""}{s.name} tidak terhubung otomatis, jadi datanya diisi manual.</p>}
       {auto?.status === "off" && <p className="hint">Data otomatis belum terbaca karena kunci aksesnya belum dipasang di Vercel.</p>}
       {auto?.status === "error" && <p className="hint err">{s.name} tidak bisa dihubungi atau kunci aksesnya ditolak. Cek langsung di situsnya.</p>}
       <div className="svc-foot">
         {s.url && <a className="btn btn-sm" href={s.url} target="_blank" rel="noreferrer"><Icon name="external" size={15} />Buka situs</a>}
-        {paid(s) && s.dueDate && <button type="button" className="btn btn-sm" onClick={onPay}><Icon name="check" size={15} />Sudah dibayar</button>}
+        {paid(s) && s.dueDate && !s.autoRenewed && <button type="button" className="btn btn-sm" onClick={onPay}><Icon name="check" size={15} />Sudah dibayar</button>}
         <span className="grow" />
         <button type="button" className="icon-btn" title="Ubah" aria-label={"Ubah " + s.name} onClick={onEdit}><Icon name="pencil" size={16} /></button>
-        {!s.provider && <button type="button" className="icon-btn danger" title="Hapus" aria-label={"Hapus " + s.name} onClick={onRemove}><Icon name="trash" size={16} /></button>}
+        {(!s.provider || s.autoRenewed) && <button type="button" className="icon-btn danger" title="Hapus" aria-label={"Hapus " + s.name} onClick={onRemove}><Icon name="trash" size={16} /></button>}
       </div>
     </article>
   );
