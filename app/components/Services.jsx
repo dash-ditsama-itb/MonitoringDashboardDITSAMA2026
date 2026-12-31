@@ -18,10 +18,13 @@ const RANK = { crit: 3, warn: 2, idle: 1, ok: 0 };
 const EMPTY = { name: "", purpose: "", plan: "", cycle: "monthly", cost: "", currency: "USD", dueDate: "", pic: "", url: "", note: "" };
 
 const num = (n) => Number(n).toLocaleString("id-ID", { maximumFractionDigits: 2 });
+// ukuran kecil ditulis dalam MB
+const amountText = (n, unit) => (unit === "GB" && n < 0.1 ? `${num(Math.round(n * 1000))} MB` : `${num(n)} ${unit}`);
 const money = (amount, currency) => (currency === "IDR" ? fmtRupiah(amount) : "US$ " + num(amount));
 const usedPct = (m) => (m.limit ? Math.floor((m.used / m.limit) * 100) : 0);
 const pctTone = (p) => (p >= CRIT_PCT ? "crit" : p >= WARN_PCT ? "warn" : "");
 const paid = (s) => s.cycle !== "free";
+const onUsage = (auto) => auto?.estimatedCost != null;   // paket berbayar sesuai pemakaian
 const daysText = (d) => (d < 0 ? `Lewat ${-d} hari` : d === 0 ? "Jatuh tempo hari ini" : `${d} hari lagi`);
 const refresh = () => invalidate("/services");
 
@@ -49,9 +52,13 @@ function serviceState(s, monitoring) {
 }
 
 // biaya sebulan per mata uang; langganan tahunan dibagi 12
-function monthlyCost(services) {
+function monthlyCost(services, monitoring) {
   const sum = {};
-  for (const s of services) if (paid(s) && s.cost) sum[s.currency] = (sum[s.currency] || 0) + s.cost / (s.cycle === "yearly" ? 12 : 1);
+  const add = (currency, value) => { sum[currency] = (sum[currency] || 0) + value; };
+  for (const s of services) {
+    if (onUsage(monitoring[s.provider])) add("USD", monitoring[s.provider].estimatedCost);
+    else if (paid(s) && s.cost) add(s.currency, s.cost / (s.cycle === "yearly" ? 12 : 1));
+  }
   return Object.entries(sum).map(([c, v]) => money(v, c)).join(" + ");
 }
 
@@ -82,7 +89,8 @@ export function ServicesPanel() {
   const states = new Map(d.services.map((s) => [s.id, serviceState(s, d.monitoring)]));
   const alerts = d.services.filter((s) => RANK[states.get(s.id)[0]] >= RANK.warn);
   const next = d.services.filter((s) => paid(s) && s.dueDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-  const paidCount = d.services.filter(paid).length;
+  const usage = d.services.filter((s) => onUsage(d.monitoring[s.provider])).map((s) => s.name);
+  const paidCount = d.services.filter((s) => paid(s) || usage.includes(s.name)).length;
 
   return (
     <>
@@ -92,14 +100,15 @@ export function ServicesPanel() {
           hint={alerts.length ? alerts.map((s) => s.name).join(", ") : "Semua layanan yang terpantau aman"} />
         <Kpi label="Pembayaran terdekat" icon="calendar" value={next ? fmtDate(next.dueDate) : "–"}
           hint={next ? `${next.name}, ${daysText(daysFromToday(next.dueDate)).toLowerCase()}` : "Belum ada tanggal bayar yang diisi"} />
-        <Kpi label="Biaya per bulan" icon="wallet" value={monthlyCost(d.services) || "–"} hint={`${paidCount} berbayar, ${d.services.length - paidCount} gratis`} />
+        <Kpi label="Biaya per bulan" icon="wallet" value={monthlyCost(d.services, d.monitoring) || "–"}
+          hint={`${paidCount} berbayar, ${d.services.length - paidCount} gratis${usage.length ? `. ${usage.join(", ")} dihitung dari perkiraan pemakaian` : ""}`} />
       </div>
 
       <section className="card">
         <div className="card-head">
           <div><h2 className="card-title">Layanan yang dipakai dashboard</h2>
             <div className="card-sub">{d.remindersActive
-              ? "Administrator menerima email 7 hari dan 1 hari sebelum jatuh tempo, serta saat kuota Neon mencapai 80% dan 95%."
+              ? `Administrator menerima email 7 hari dan 1 hari sebelum jatuh tempo${onUsage(d.monitoring.neon) ? "" : ", serta saat kuota Neon mencapai 80% dan 95%"}.`
               : "Pengingat email belum aktif: CRON_SECRET belum diisi di Vercel."}</div></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn btn-sm" onClick={() => reload()} disabled={loading}>{loading ? <Spinner /> : <Icon name="refresh" size={15} />}Muat ulang</button>
@@ -128,25 +137,25 @@ function ServiceCard({ s, state: [tone, label], auto, busy, onEdit, onPay, onRem
   return (
     <article className={"svc" + (busy ? " busy" : "")}>
       <div className="svc-head">
-        <div><h3>{s.name}</h3><div className="card-sub">{[s.purpose, s.plan && `paket ${s.plan}`].filter(Boolean).join(", ") || "–"}</div></div>
+        <div><h3>{s.name}</h3><div className="card-sub">{[s.purpose, (auto?.plan || s.plan) && `paket ${auto?.plan || s.plan}`].filter(Boolean).join(", ") || "–"}</div></div>
         <span className={"pill " + tone}>{label}</span>
       </div>
       {auto?.status === "ok" && auto.metrics?.map((m) => {
         const [name, unit] = METRICS[m.key];
         return (
           <div className="svc-metric" key={m.key}>
-            <div><span>{name}</span><b>{m.limit ? `${num(m.used)} dari ${num(m.limit)} ${unit}` : `${num(m.used)} ${unit}`}</b></div>
+            <div><span>{name}</span><b>{m.limit ? `${amountText(m.used, unit).replace(` ${unit}`, "")} dari ${num(m.limit)} ${unit}` : amountText(m.used, unit)}</b></div>
             {m.limit && <Bar value={usedPct(m)} tone={pctTone(usedPct(m))} />}
           </div>
         );
       })}
       <dl className="svc-facts">
-        {auto?.resetsAt && <div><dt>Kuota pulih</dt><dd>{fmtDate(auto.resetsAt)}</dd></div>}
+        {auto?.resetsAt && <div><dt>{onUsage(auto) ? "Periode tagihan berakhir" : "Kuota pulih"}</dt><dd>{fmtDate(auto.resetsAt)}</dd></div>}
         {auto?.deployments?.map((x) => (
           <div key={x.key}><dt>{DEPLOYMENTS[x.key]}</dt><dd>{x.state ? `${DEPLOY_STATE[x.state] || "Sedang diproses"}, ${fmtDateTime(x.createdAt)}` : "–"}</dd></div>
         ))}
         {paid(s) && <div><dt>Jatuh tempo</dt><dd>{s.dueDate ? `${fmtDate(s.dueDate)} (${daysText(daysFromToday(s.dueDate)).toLowerCase()})` : "Belum diisi"}</dd></div>}
-        <div><dt>Biaya</dt><dd>{!paid(s) ? "Gratis" : s.cost ? `${money(s.cost, s.currency)} ${cycle}` : "Belum diisi"}</dd></div>
+        <div><dt>Biaya</dt><dd>{onUsage(auto) ? `Sesuai pemakaian, sekitar ${money(auto.estimatedCost, "USD")} periode ini` : !paid(s) ? "Gratis" : s.cost ? `${money(s.cost, s.currency)} ${cycle}` : "Belum diisi"}</dd></div>
         <div><dt>Penanggung jawab</dt><dd>{s.pic || "Belum diisi"}</dd></div>
       </dl>
       {s.note && <p className="svc-note">{s.note}</p>}
