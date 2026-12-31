@@ -1,5 +1,5 @@
 // Pengaturan Akun > Layanan (khusus Administrator): software yang dipakai dashboard, pemakaian kuotanya, dan jadwal bayarnya.
-// Pemakaian Neon dan versi terakhir di Vercel dibaca otomatis; paket, biaya, dan tanggal bayar diisi di sini.
+// Pemakaian Neon, Groq, dan penyimpanan berkas serta keadaan web di Vercel dibaca otomatis; paket, biaya, dan tanggal bayar diisi di sini.
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { daysFromToday, fmtDate, fmtDateTime, fmtRupiah, toDateInput } from "../lib/format.js";
@@ -10,7 +10,7 @@ import { Bar, EmptyState, ErrorNote, Kpi, SelectField, Sheet, SkeletonCard, Spin
 
 const CYCLES = [["free", "Gratis"], ["monthly", "Per bulan"], ["yearly", "Per tahun"]];
 const CURRENCIES = [["USD", "US$ (dolar)"], ["IDR", "Rp (rupiah)"]];
-const METRICS = { compute: ["Jam pemakaian", "jam"], storage: ["Penyimpanan", "GB"], transfer: ["Transfer data", "GB"] };
+const METRICS = { compute: ["Jam pemakaian", "jam"], storage: ["Penyimpanan", "GB"], transfer: ["Transfer data", "GB"], requests: ["Permintaan AI hari ini", "permintaan"] };
 const DEPLOYMENTS = { web: "Versi web terakhir", server: "Versi server terakhir" };
 const DEPLOY_STATE = { READY: "Berhasil", ERROR: "Gagal", CANCELED: "Dibatalkan", BLOCKED: "Tertahan" };
 const WARN_DAYS = 7, WARN_PCT = 80, CRIT_PCT = 95;
@@ -39,6 +39,7 @@ function serviceState(s, monitoring) {
     if (top >= 100) states.push(["crit", "Kuota habis"]);
     else if (top >= WARN_PCT) states.push([pctTone(top), "Kuota hampir habis"]);
   }
+  if (auto?.site && !auto.site.ok) states.push(["crit", "Web tidak bisa dibuka"]);
   if (auto?.deployments?.some((d) => d.state === "ERROR")) states.push(["warn", "Versi terakhir gagal"]);
   if (paid(s)) {
     if (!s.dueDate) states.push(["idle", "Tanggal bayar belum diisi"]);
@@ -49,6 +50,17 @@ function serviceState(s, monitoring) {
   }
   if (!auto && !paid(s)) states.push(["idle", "Tidak dipantau"]);   // gratis dan tanpa data otomatis
   return states.sort((a, b) => RANK[b[0]] - RANK[a[0]])[0] || ["ok", "Aman"];
+}
+
+// masa langganan yang sudah berjalan: { left, total } hari; total = panjang satu bulan/tahun sebelum jatuh tempo
+function billingPeriod(s) {
+  if (!paid(s) || !s.dueDate) return null;
+  const left = daysFromToday(s.dueDate);
+  const end = new Date(s.dueDate), start = new Date(s.dueDate);
+  if (s.cycle === "yearly") start.setUTCFullYear(start.getUTCFullYear() - 1);
+  else { start.setUTCDate(1); start.setUTCMonth(start.getUTCMonth() - 1); start.setUTCDate(Math.min(end.getUTCDate(), new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate())); }
+  const total = Math.round((end - start) / 864e5);
+  return left >= 0 && left <= total ? { left, total } : null;
 }
 
 // biaya sebulan per mata uang; langganan tahunan dibagi 12
@@ -108,7 +120,7 @@ export function ServicesPanel() {
         <div className="card-head">
           <div><h2 className="card-title">Layanan yang dipakai dashboard</h2>
             <div className="card-sub">{d.remindersActive
-              ? `Administrator menerima email 7 hari dan 1 hari sebelum jatuh tempo${onUsage(d.monitoring.neon) ? "" : ", serta saat kuota Neon mencapai 80% dan 95%"}.`
+              ? `Administrator menerima email 7 hari dan 1 hari sebelum jatuh tempo, serta saat ${onUsage(d.monitoring.neon) ? "" : "kuota Neon atau "}penyimpanan berkas mencapai 80% dan 95%.`
               : "Pengingat email belum aktif: CRON_SECRET belum diisi di Vercel."}</div></div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn btn-sm" onClick={() => reload()} disabled={loading}>{loading ? <Spinner /> : <Icon name="refresh" size={15} />}Muat ulang</button>
@@ -133,6 +145,7 @@ export function ServicesPanel() {
 }
 
 function ServiceCard({ s, state: [tone, label], auto, busy, onEdit, onPay, onRemove }) {
+  const period = billingPeriod(s);
   const cycle = CYCLES.find(([v]) => v === s.cycle)?.[1].toLowerCase();
   return (
     <article className={"svc" + (busy ? " busy" : "")}>
@@ -149,7 +162,18 @@ function ServiceCard({ s, state: [tone, label], auto, busy, onEdit, onPay, onRem
           </div>
         );
       })}
+      {period && (
+        <div className="svc-metric">
+          <div><span>Sisa masa langganan</span><b>{period.left} dari {period.total} hari</b></div>
+          <Bar value={(period.left / period.total) * 100} tone={period.left <= 1 ? "crit" : period.left <= WARN_DAYS ? "warn" : "ok"} />
+        </div>
+      )}
       <dl className="svc-facts">
+        {auto?.measuredAt && <div><dt>Terakhir terbaca</dt><dd>{fmtDateTime(auto.measuredAt)}</dd></div>}
+        {auto?.files != null && <div><dt>Berkas tersimpan</dt><dd>{num(auto.files)} berkas</dd></div>}
+        {auto?.host && <div><dt>Tempat penyimpanan</dt><dd>{auto.host}</dd></div>}
+        {auto?.site && <div><dt>Web dashboard</dt><dd>{auto.site.ok ? `Bisa dibuka (${num(auto.site.ms / 1000)} detik)` : "Tidak bisa dibuka"}</dd></div>}
+        {auto?.site && <div><dt>Server dashboard</dt><dd>Berjalan</dd></div>}
         {auto?.resetsAt && <div><dt>{onUsage(auto) ? "Periode tagihan berakhir" : "Kuota pulih"}</dt><dd>{fmtDate(auto.resetsAt)}</dd></div>}
         {auto?.deployments?.map((x) => (
           <div key={x.key}><dt>{DEPLOYMENTS[x.key]}</dt><dd>{x.state ? `${DEPLOY_STATE[x.state] || "Sedang diproses"}, ${fmtDateTime(x.createdAt)}` : "–"}</dd></div>
@@ -159,7 +183,8 @@ function ServiceCard({ s, state: [tone, label], auto, busy, onEdit, onPay, onRem
         <div><dt>Penanggung jawab</dt><dd>{s.pic || "Belum diisi"}</dd></div>
       </dl>
       {s.note && <p className="svc-note">{s.note}</p>}
-      {auto?.deployments && <p className="hint">Pemakaian kuota Vercel tidak terbaca otomatis. Cek di situsnya, menu Usage.</p>}
+      {auto?.site && <p className="hint">Vercel tidak menyediakan data pemakaian untuk paket ini. Cek kuotanya di situs Vercel, menu Usage.</p>}
+      {!s.provider && <p className="hint">{paid(s) && !s.dueDate ? "Isi paket, biaya, dan jatuh tempo lewat tombol pensil. " : ""}{s.name} tidak terhubung otomatis, jadi datanya diisi manual.</p>}
       {auto?.status === "off" && <p className="hint">Data otomatis belum terbaca karena kunci aksesnya belum dipasang di Vercel.</p>}
       {auto?.status === "error" && <p className="hint err">{s.name} tidak bisa dihubungi atau kunci aksesnya ditolak. Cek langsung di situsnya.</p>}
       <div className="svc-foot">
